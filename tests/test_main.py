@@ -1,3 +1,5 @@
+import html
+import re
 from collections.abc import Iterator
 
 import pytest
@@ -97,3 +99,155 @@ def test_the_page_says_nothing_left_when_all_are_done() -> None:
 
     assert "Nothing left" in page
     assert "0 left" not in page
+
+
+def _rows(page: str) -> list[str]:
+    """Each list item on the page, as its own HTML string."""
+    return re.findall(r"<li\b[^>]*>.*?</li>", page, re.S)
+
+
+def _row_with(page: str, needle: str) -> str:
+    """The one list item that contains ``needle``."""
+    matches = [row for row in _rows(page) if needle in row]
+    assert len(matches) == 1, f"expected one row containing {needle!r}, found {len(matches)}"
+    return matches[0]
+
+
+def _title_forms(page: str) -> list[str]:
+    """Every inline title-edit form on the page."""
+    return re.findall(r'action="/todos/\d+/title"', page)
+
+
+def test_case_1_every_row_has_an_edit_control_and_no_form_is_open() -> None:
+    page = client.get("/").text
+
+    assert any(todo.done for todo in main.todos)
+    assert any(not todo.done for todo in main.todos)
+    for todo in main.todos:
+        row = _row_with(page, f'href="/?edit={todo.id}"')
+        assert f'action="/todos/{todo.id}/title"' not in row
+    assert _title_forms(page) == []
+
+
+def test_case_2_only_the_requested_active_row_opens_the_inline_form() -> None:
+    todo = next(one for one in main.todos if not one.done)
+
+    page = client.get("/", params={"edit": todo.id}).text
+
+    row = _row_with(page, f'action="/todos/{todo.id}/title"')
+    assert f'value="{todo.title}"' in row
+    assert "Save" in row
+    assert 'href="/"' in row
+    assert "Cancel" in row
+    assert _title_forms(page) == [f'action="/todos/{todo.id}/title"']
+    for other in main.todos:
+        if other.id != todo.id:
+            assert f'action="/todos/{other.id}/title"' not in page
+            assert f'href="/?edit={other.id}"' in page
+
+
+def test_case_3_a_done_todo_opens_the_inline_form_and_stays_done() -> None:
+    todo = next(one for one in main.todos if one.done)
+
+    page = client.get("/", params={"edit": todo.id}).text
+
+    row = _row_with(page, f'action="/todos/{todo.id}/title"')
+    assert f'value="{todo.title}"' in row
+    assert todo.done
+    assert _title_forms(page) == [f'action="/todos/{todo.id}/title"']
+    assert f"<s>{html.escape(todo.title)}</s>" in client.get("/").text
+
+
+def test_case_4_special_characters_are_escaped_in_the_input_and_the_page() -> None:
+    todo = main.add('<b> & "quoted" </b>')
+
+    editing = client.get("/", params={"edit": todo.id}).text
+
+    assert 'value="&lt;b&gt; &amp; &quot;quoted&quot; &lt;/b&gt;"' in editing
+    assert "<b>" not in editing
+    page = client.get("/").text
+    assert "&lt;b&gt; &amp; &quot;quoted&quot; &lt;/b&gt;" in page
+    assert "<b>" not in page
+
+
+@pytest.mark.parametrize("edit", ["not-a-number", "9999"])
+def test_case_9_a_bad_edit_parameter_renders_the_normal_list(edit: str) -> None:
+    response = client.get("/", params={"edit": edit})
+
+    assert response.status_code == 200
+    assert _title_forms(response.text) == []
+    for todo in main.todos:
+        assert f'href="/?edit={todo.id}"' in response.text
+
+
+def test_case_10_cancel_returns_to_the_list_with_the_todo_unchanged() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    page = client.get("/", params={"edit": todo.id}).text
+    row = _row_with(page, f'action="/todos/{todo.id}/title"')
+    cancel = re.search(r'<a[^>]*href="([^"]*)"[^>]*>Cancel</a>', row)
+    assert cancel is not None
+
+    response = client.get(cancel.group(1))
+
+    assert response.status_code == 200
+    assert _title_forms(response.text) == []
+    assert todo.title in response.text
+    assert not todo.done
+
+
+def test_case_5_a_non_blank_title_updates_only_the_title_and_redirects() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    order = [one.id for one in main.todos]
+    was_done = todo.done
+
+    response = client.post(
+        f"/todos/{todo.id}/title", data={"title": "  Call the plumber  "}, follow_redirects=False
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert todo.title == "Call the plumber"
+    assert todo.done is was_done
+    assert [one.id for one in main.todos] == order
+    assert "Call the plumber" in client.get("/").text
+
+
+def test_case_6_posting_the_same_title_keeps_it_and_the_done_state() -> None:
+    todo = next(one for one in main.todos if one.done)
+    before = todo.title
+    was_done = todo.done
+
+    response = client.post(
+        f"/todos/{todo.id}/title", data={"title": todo.title}, follow_redirects=False
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert todo.title == before
+    assert todo.done is was_done
+
+
+@pytest.mark.parametrize("title", ["", "   ", "\t\n "])
+def test_case_7_a_blank_title_leaves_the_title_unchanged(title: str) -> None:
+    todo = main.todos[0]
+    before = todo.title
+
+    response = client.post(
+        f"/todos/{todo.id}/title", data={"title": title}, follow_redirects=False
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert todo.title == before
+
+
+def test_case_8_an_unknown_todo_is_404_and_changes_nothing() -> None:
+    before = [(one.id, one.title, one.done) for one in main.todos]
+    unknown = max(one.id for one in main.todos) + 1
+
+    response = client.post(
+        f"/todos/{unknown}/title", data={"title": "Nope"}, follow_redirects=False
+    )
+
+    assert response.status_code == 404
+    assert [(one.id, one.title, one.done) for one in main.todos] == before

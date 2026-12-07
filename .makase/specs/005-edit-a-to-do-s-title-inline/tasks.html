@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks 005: Edit a to-do's title inline</title>
+  <meta name="makase-status" content="Complete">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="005">
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<main class="doc">
+
+  <h1>Tasks 005: Edit a to-do's title inline</h1>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge complete">Complete</span></dd>
+    <dt>Spec</dt><dd><a href="spec.html">Edit a to-do's title inline</a></dd>
+  </dl>
+
+  <h2>What shipped</h2>
+  <p>Every to-do row now has an Edit link that opens that row's title as an inline form, and saving posts the trimmed title to <code>POST /todos/{todo_id}/title</code> to update it in place before redirecting to <code>/</code>, while blank titles and Cancel leave the to-do unchanged.</p>
+
+<table class="groups">
+  <tr><td>A</td><td>Edit a to-do's title inline on the main page</td></tr>
+</table>
+
+<ol class="tasks">
+  <li data-group="A">☑ <strong>A1. <code>tests/test_main.py</code>: tests for case 1 (every row, active and done, shows Edit with no inline form open), cases 2 and 3 (only the requested row opens the inline form, for both an active and a done to-do, leaving its done state unchanged), case 4 (a title containing <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code> and <code>"</code> is escaped in the prefilled input value and the page), case 9 (a non-existent or non-integer <code>edit</code> renders the normal list with status <code>200</code>) and case 10 (Cancel links back to <code>/</code> and leaves the title and done state unchanged).</strong><br>✓ <code>uv run pytest tests/test_main.py -q</code>: 12 failed, 10 passed before the inline edit state existed; the seven new GET-side tests for cases 1, 2, 3, 4, 9 and 10 failed as expected because no row had an Edit link or a title form. The suite passes after the rendering in A3.</li>
+  <li data-group="A">☑ <strong>A2. <code>tests/test_main.py</code>: tests for case 5 (a non-blank title with surrounding whitespace updates only the title, preserving <code>done</code> and list order, and answers <code>303</code> to <code>/</code>), case 6 (a title identical to the current one is kept), case 7 (a blank or whitespace-only title leaves the title unchanged and still answers <code>303</code> to <code>/</code>) and case 8 (an unknown id answers <code>404</code> and leaves every to-do unchanged).</strong><br>✓ <code>uv run pytest tests/test_main.py -q</code>: the five new POST-side tests for cases 5, 6 and 7 failed as expected with <code>404</code> before the title route existed; case 8 passed from the start because an unknown route already answers <code>404</code> and changes nothing. The suite passes after the route in A4.</li>
+  <li data-group="A">☑ <strong>A3. <code>app/main.py</code>: give <code>item()</code> an <code>editing_id</code> parameter defaulting to <code>None</code> so each row draws an Edit link, or, when its id matches, an inline form posting to <code>/todos/{id}/title</code> with the escaped title prefilled, Save and a Cancel link to <code>/</code>; pass the id through <code>render(editing_id=None)</code> and read it from the <code>edit</code> query parameter on <code>GET /</code>, ignoring a missing or invalid value.</strong><br>✓ <code>uv run pytest tests/test_main.py -q</code>: 22 passed after the inline form, the Edit links and the <code>edit</code> query parsing landed, including the GET-side tests for cases 1, 2, 3, 4, 9 and 10. Row, form and input styling follows the picked look's flex layout, gaps and dark-mode tokens.</li>
+  <li data-group="A">☑ <strong>A4. <code>app/main.py</code>: add <code>POST /todos/{todo_id}/title</code> that trims the posted <code>title</code>, updates <code>todo.title</code> only when the result is non-blank, answers <code>303</code> to <code>/</code>, and answers <code>404</code> for an unknown id, leaving <code>Todo</code>, <code>STARTERS</code>, <code>add</code>, <code>remaining</code>, <code>create</code> and <code>mark_done</code> unchanged.</strong><br>✓ <code>uv run pytest tests/test_main.py -q</code>: 22 passed, including the POST-side tests for cases 5, 6, 7 and 8 and the existing add and mark-done tests.</li>
+</ol>
+
+</main>
+</body>
+</html>

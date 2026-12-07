@@ -57,22 +57,34 @@ def remaining() -> str:
     return f"{left} left"
 
 
-def item(todo: Todo) -> str:
-    """One to-do's list item: its escaped title, struck through once it is done, and a *Done*
-    button beside it until then."""
+def item(todo: Todo, editing_id: int | None = None) -> str:
+    """One to-do's list item: its escaped title, struck through once it is done, with *Done*
+    and *Edit* beside it, or, when ``editing_id`` is its id, an inline form with *Save* and
+    *Cancel* for changing the title."""
+    if todo.id == editing_id:
+        return (
+            f'      <li class="todo editing">'
+            f'<form class="edit" method="post" action="/todos/{todo.id}/title">'
+            f'<input name="title" value="{html.escape(todo.title)}" aria-label="Title">'
+            '<button type="submit">Save</button>'
+            '<a href="/">Cancel</a>'
+            "</form></li>"
+        )
     title = html.escape(todo.title)
+    edit = f'<a class="edit" href="/?edit={todo.id}">Edit</a>'
     if todo.done:
-        return f'      <li class="todo done"><s>{title}</s></li>'
+        return f'      <li class="todo done"><s>{title}</s> {edit}</li>'
     done = (
         f'<form class="done" method="post" action="/todos/{todo.id}/done">'
         '<button type="submit">Done</button></form>'
     )
-    return f'      <li class="todo">{title} {done}</li>'
+    return f'      <li class="todo">{title} {done} {edit}</li>'
 
 
-def render() -> str:
-    """The whole page, as one HTML string."""
-    items = "\n".join(item(todo) for todo in todos)
+def render(editing_id: int | None = None) -> str:
+    """The whole page, as one HTML string, with the to-do whose id is ``editing_id`` open
+    for inline editing."""
+    items = "\n".join(item(todo, editing_id) for todo in todos)
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -82,11 +94,20 @@ def render() -> str:
   <style>
     body {{ font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; }}
     body {{ padding: 0 1rem; }}
+    body {{ font-size: 14px; }}
     ul {{ padding-left: 1.2rem; }}
-    li {{ margin: 0.3rem 0; }}
+    li {{ margin: 0.3rem 0; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }}
     form.add {{ display: flex; gap: 0.5rem; margin-top: 1rem; }}
     form.add input {{ flex: 1; }}
-    form.done {{ display: inline; margin-left: 0.5rem; }}
+    form.done {{ display: inline; }}
+    form.edit {{ display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 0; }}
+    form.edit input {{ font: inherit; padding: 2px 6px; min-width: 0; flex: 1; }}
+    button, a {{ font: inherit; }}
+    @media (prefers-color-scheme: dark) {{
+      body {{ background: #18181b; color: #f4f4f5; }}
+      input, button {{ background: #27272a; color: #f4f4f5; border: 1px solid #52525b; border-radius: 3px; }}
+      a {{ color: #93c5fd; }}
+    }}
   </style>
 </head>
 <body>
@@ -107,9 +128,17 @@ def render() -> str:
 
 
 @app.get("/", response_class=HTMLResponse)
-def page() -> str:
-    """The to-do page."""
-    return render()
+def page(edit: str | None = None) -> str:
+    """The to-do page, with the to-do named by ``edit`` open for inline editing when it exists."""
+    editing_id: int | None = None
+    if edit is not None:
+        try:
+            candidate = int(edit)
+        except ValueError:
+            candidate = None
+        if candidate is not None and any(todo.id == candidate for todo in todos):
+            editing_id = candidate
+    return render(editing_id)
 
 
 @app.post("/todos")
@@ -131,6 +160,21 @@ def mark_done(todo_id: int) -> RedirectResponse:
     if todo is None:
         raise HTTPException(status_code=404, detail="There is no such to-do.")
     todo.done = True
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/todos/{todo_id}/title")
+def edit_title(todo_id: int, title: Annotated[str, Form()] = "") -> RedirectResponse:
+    """Change one to-do's title from the inline form, then send the browser back to the page.
+
+    A blank title is ignored rather than refused, like adding. An unknown id is 404.
+    """
+    todo = next((one for one in todos if one.id == todo_id), None)
+    if todo is None:
+        raise HTTPException(status_code=404, detail="There is no such to-do.")
+    cleaned = title.strip()
+    if cleaned:
+        todo.title = cleaned
     return RedirectResponse("/", status_code=303)
 
 
