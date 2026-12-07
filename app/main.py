@@ -59,8 +59,19 @@ def remaining() -> str:
 
 def item(todo: Todo, editing_id: int | None = None) -> str:
     """One to-do's list item: its escaped title as a clickable line that toggles done,
-    struck through once it is done, with *Edit* beside it, or, when ``editing_id`` is its
-    id, an inline form with *Save* and *Cancel* for changing the title."""
+    struck through once it is done, with *Edit* and a cross icon delete button beside it,
+    or, when ``editing_id`` is its id, an inline form with *Save* and *Cancel* for changing
+    the title. The delete form is a sibling of the toggle form, never inside it, so clicking
+    the cross icon cannot also toggle the item."""
+    title = html.escape(todo.title)
+    delete = (
+        f'<form class="delete" method="post" action="/todos/{todo.id}/delete">'
+        f'<button class="del-btn" type="submit" aria-label="Delete {title}">'
+        '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"'
+        ' stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+        '<path d="M4 4l8 8M12 4l-8 8"/></svg>'
+        "</button></form>"
+    )
     if todo.id == editing_id:
         return (
             f'      <li class="todo editing">'
@@ -68,9 +79,8 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
             f'<input name="title" value="{html.escape(todo.title)}" aria-label="Title">'
             '<button type="submit">Save</button>'
             '<a href="/">Cancel</a>'
-            "</form></li>"
+            f"</form> {delete}</li>"
         )
-    title = html.escape(todo.title)
     label = f"<s>{title}</s>" if todo.done else title
     state = " done" if todo.done else ""
     edit = f'<a class="edit" href="/?edit={todo.id}">Edit</a>'
@@ -78,7 +88,7 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
         f'      <li class="todo{state}">'
         f'<form class="toggle" method="post" action="/todos/{todo.id}/toggle">'
         f'<button class="line" type="submit">{label}</button>'
-        f"</form> {edit}</li>"
+        f"</form> {edit} {delete}</li>"
     )
 
 
@@ -106,8 +116,21 @@ def render(editing_id: int | None = None) -> str:
     h1 {{ font-size: 17px; margin: 0 0 2px; }}
     p.remaining {{ margin: 0 0 6px; font-size: 12px; color: #555555; }}
     ul {{ margin: 0 0 8px; padding-left: 1.2rem; }}
-    li.todo {{ margin: 2px 0; }}
+    li.todo {{ margin: 0.35rem 0; display: flex; align-items: center; gap: 0.45rem; }}
     form.toggle {{ display: inline; }}
+    form.delete {{ display: inline-flex; }}
+    button.del-btn {{
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      color: #777777;
+      cursor: pointer;
+      padding: 0.15rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }}
+    button.del-btn:hover {{ color: #b91c1c; background: #fef2f2; border-color: #fecaca; }}
     button.line {{
       background: none;
       border: none;
@@ -131,6 +154,8 @@ def render(editing_id: int | None = None) -> str:
       body {{ background: #18181b; color: #f4f4f5; }}
       p.remaining, li.done button.line {{ color: #a1a1aa; }}
       button.line:hover {{ background: rgba(255, 255, 255, 0.09); }}
+      button.del-btn {{ color: #a1a1aa; }}
+      button.del-btn:hover {{ color: #fca5a5; background: #2a1414; border-color: #7f1d1d; }}
       form.add input, form.edit input {{ background: #27272a; color: #f4f4f5; border: 1px solid #3f3f46; }}
       a {{ color: #93c5fd; }}
     }}
@@ -187,6 +212,17 @@ def toggle(todo_id: int) -> RedirectResponse:
     if todo is None:
         raise HTTPException(status_code=404, detail="There is no such to-do.")
     todo.done = not todo.done
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/todos/{todo_id}/delete")
+def delete_todo(todo_id: int) -> RedirectResponse:
+    """Remove one to-do from the list, then send the browser back to the page. An unknown id
+    is 404, and nothing else in the list moves."""
+    todo = next((one for one in todos if one.id == todo_id), None)
+    if todo is None:
+        raise HTTPException(status_code=404, detail="There is no such to-do.")
+    todos.remove(todo)
     return RedirectResponse("/", status_code=303)
 
 
