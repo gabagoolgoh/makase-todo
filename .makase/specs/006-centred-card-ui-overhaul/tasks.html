@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks 006: Centred card UI overhaul</title>
+  <meta name="makase-status" content="Proposed">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="006">
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<main class="doc">
+
+  <h1>Tasks 006: Centred card UI overhaul</h1>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge proposed">Proposed</span></dd>
+    <dt>Spec</dt><dd><a href="spec.html">Centred card UI overhaul</a></dd>
+  </dl>
+
+<table class="groups">
+  <tr><td>A</td><td>Centred card UI overhaul</td></tr>
+</table>
+
+<ol class="tasks">
+  <li data-group="A">☐ <strong>A1. <code>tests/test_main.py</code>: tests for case 1 (the seeded page renders a centred <code>&lt;main&gt;</code> card holding the heading, <code>4 left</code>, each row's toggle form with a checkbox affordance, Edit link, sibling delete form, and the add form), case 2 (an empty list renders the card with <code>Nothing left</code>, no <code>li.todo</code> rows and the add form) and case 3 (all done renders <code>Nothing left</code>, never <code>0 left</code>, with every title struck through).</strong></li>
+  <li data-group="A">☐ <strong>A2. <code>tests/test_main.py</code>: tests for cases 4 to 9 (toggle flips done and the remaining count, add and blank add, inline edit open with escaped title and Cancel, title update and blank title, delete leaving its sibling toggle form intact, and unknown ids answering <code>404</code> without changing the list) through the routes the page posts to.</strong></li>
+  <li data-group="A">☐ <strong>A3. <code>app/main.py</code>: restyle <code>render()</code> into a centred card on a soft canvas with a header holding the <code>&lt;h1&gt;</code> and <code>p.remaining</code>, a list and a bottom add bar, with rounded fields and buttons and light and dark tokens anchored on <code>#ffffff</code> and <code>#18181b</code>.</strong></li>
+  <li data-group="A">☐ <strong>A4. <code>app/main.py</code>: update <code>item()</code> rows to a checkbox affordance inside the toggle button beside the escaped title, and style the Edit link, cross-icon delete button and inline edit form so add, edit and delete controls align without clipping.</strong></li>
+</ol>
+
+</main>
+</body>
+</html>
