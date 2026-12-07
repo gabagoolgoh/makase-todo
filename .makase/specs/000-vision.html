@@ -17,7 +17,6 @@
   <meta name="makase-status" content="Approved">
   <meta name="makase-type" content="vision">
   <meta name="makase-id" content="000">
-  <meta name="makase-vision-origin" content="inferred">
   <link rel="stylesheet" href="assets/spec.css">
 </head>
 <body>
@@ -34,7 +33,7 @@
   <dl class="meta">
     <dt>Status</dt><dd><span class="badge approved">Approved</span></dd>
     <dt>Created</dt><dd>2026-12-07</dd>
-    <dt>Origin</dt><dd>Inferred by makase at onboarding, not written by a person</dd>
+    <dt>Amended</dt><dd id="am-2026-12-07-allow-inline-js">2026-12-07 — Allow lightweight inline JavaScript in app/main.py when plain form posts cannot express an interaction, such as drag-and-drop. <em>Open items named by this amendment: none.</em></dd>
   </dl>
 
   <h2 id="concept">Concept</h2>
@@ -105,8 +104,8 @@
   <ul>
     <li><strong>FastAPI, one server-rendered page</strong>: no JavaScript build and no template
       engine, so a change is a route, a few lines of markup and a test.</li>
-    <li><strong>Plain form posts</strong>: every action works with no client code, and
-      <code>TestClient</code> can drive it exactly as a browser does.</li>
+    <li><strong>Plain form posts and lightweight inline JS</strong>: actions post to server routes that
+      <code>TestClient</code> can drive directly, with small inline scripts allowed when form posts cannot express an interaction.</li>
     <li><strong>In memory</strong>: no database to set up and tests stay fast; the cost is
       that nothing survives a restart.</li>
     <li><strong>uv with a committed lockfile</strong>: installs are reproducible, and makase's

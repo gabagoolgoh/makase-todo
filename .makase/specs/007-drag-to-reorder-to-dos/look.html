@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'"><meta name="color-scheme" content="light dark"><style>html,body{margin:0;height:100%;overflow:hidden!important}</style></head><body><style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 10px 12px; font-family: system-ui, sans-serif; font-size: 13px; background: #f4f4f5; color: #111111; }
+  .card { max-width: 440px; margin: 0 auto; background: #ffffff; border: 1px solid #e4e4e7; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .left { font-size: 12px; color: #71717a; }
+  .list { list-style: none; margin: 0 0 8px; padding: 0; }
+  .row { display: flex; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 6px; }
+  .row:hover { background: #f4f4f5; }
+  .grip { color: #a1a1aa; font-size: 12px; letter-spacing: -1px; cursor: grab; user-select: none; flex-shrink: 0; }
+  .chk { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid #a1a1aa; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
+  .done .chk { background: #18181b; border-color: #18181b; color: #ffffff; }
+  .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .done .title { text-decoration: line-through; color: #71717a; }
+  .act { font-size: 11px; color: #71717a; }
+  .add { display: flex; gap: 6px; }
+  .inp { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid #d4d4d8; border-radius: 6px; font-size: 12px; background: #ffffff; color: #111111; }
+  .btn { padding: 5px 10px; border: none; border-radius: 6px; background: #18181b; color: #ffffff; font-size: 12px; font-weight: 500; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #09090b; color: #f4f4f5; }
+    .card { background: #18181b; border-color: #27272a; box-shadow: none; }
+    .left, .done .title, .act { color: #a1a1aa; }
+    .row:hover { background: #27272a; }
+    .grip { color: #71717a; }
+    .chk { border-color: #52525b; }
+    .done .chk { background: #f4f4f5; border-color: #f4f4f5; color: #18181b; }
+    .inp { background: #27272a; border-color: #3f3f46; color: #f4f4f5; }
+    .btn { background: #f4f4f5; color: #18181b; }
+  }
+</style>
+<div class="card">
+  <div class="head"><h1>To-dos</h1><span class="left">4 left</span></div>
+  <ul class="list">
+    <li class="row done"><span class="grip">&#8942;&#8942;</span><span class="chk">&#10003;</span><span class="title">Buy milk</span><span class="act">Edit &times;</span></li>
+    <li class="row"><span class="grip">&#8942;&#8942;</span><span class="chk"></span><span class="title">Water the plants</span><span class="act">Edit &times;</span></li>
+  </ul>
+  <div class="add"><input class="inp" value="What needs doing?" readonly><button class="btn">Add</button></div>
+</div></body></html>

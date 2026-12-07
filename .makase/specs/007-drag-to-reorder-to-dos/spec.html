@@ -1,0 +1,175 @@
+<!doctype html>
+<!--
+  makase spec template. Copy to .makase/specs/NNN-slug/spec.html and fill in.
+  The <meta name="makase-*"> tags are machine-readable: the orchestrator greps
+  them to build the queue. Keep them accurate, keep the visible badge in sync
+  with the meta status. Five of them are optional pins, documented inline
+  below — leave a pin's tag out entirely when you have nothing to pin.
+  Three of the five share one rule: makase may write it, only a human clears
+  it, and the item is not claimable while it is present.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spec 007: Drag-to-reorder to-dos</title>
+  <meta name="makase-status" content="Approved">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="007">
+  <meta name="makase-walk" content="short">
+  <meta name="makase-walk-says" content="short: rated 2 of 5 by claude-haiku-5-5. One file plus tests, with the spec and decisions already settled; the reorder route, client script, and CSS together likely exceed 5,000 characters.">
+  <!-- Optional. Only for pinned dependencies you set by hand: a comma-separated
+       list of item ids this one cannot start before. The analyzer derives edges
+       on its own and may add to this, but never overwrites what is pinned here.
+       Leave the tag out entirely when you have nothing to pin. -->
+  <meta name="makase-depends-on" content="006">
+  <!-- Optional. "auto" pre-approves this item for merge without the human gate;
+       absent or "ask" means the merge waits for you (ADR 003). Set it in the
+       same act as approving the spec — a standing permission to skip a gate is
+       a decision, so it belongs in git rather than in a settings screen. -->
+  <meta name="makase-merge" content="ask">
+  <!-- Written by makase, cleared by a human. Names the vision amendment whose
+       change may have invalidated this spec — the anchor id of an <dd> in the
+       vision's amendment log, e.g. "am-2026-08-28-chat-rule". While it is
+       present the item is NOT claimable: re-spec it or decide it still stands,
+       then delete the tag and its visible note. -->
+  <meta name="makase-vision-check" content="">
+  <!-- Written by makase, cleared by a human. Names an item this one depended on
+       that has since been Abandoned (ADR 006), e.g. "007". While it is present
+       the item is NOT claimable: abandon this item too, or decide it stands
+       without that dependency, then delete the tag and its visible note.
+       Abandoning never cascades — this pin is what makes a human look. -->
+  <meta name="makase-blocked-by-abandoned" content="">
+  <!-- Optional, research specs only: the makase-reading pin says how far the
+       research reads. Its content is one of three values: repo (the repository
+       only), light (one reader and a few pages outside) or web (the full
+       fan-out of subagents). Absent means web, and the pin is ignored on every
+       other type. A brainstorm landing stamps it, with a visible Reading row
+       after Type; a hand-written research spec adds the tag after makase-id
+       itself. The tag is deliberately not spelled out here, because a
+       commented-out tag would be found by the tools that edit the head. -->
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<!--
+  Everything visual comes from assets/spec.css — never inline CSS here.
+  Class vocabulary it provides, all optional beyond .doc / .meta / .badge:
+
+    .subtitle    serif italic standfirst under the h1
+    .eyebrow     small mono uppercase label; sits above a heading or opens a card
+    .tldr        boxed lead summary — the "read this if nothing else" block
+    .note        accent callout        .warn-box  caution callout
+    .verdict     bordered conclusion box, heavier than .note
+    blockquote   serif pull-quote; put attribution in a <cite>
+    .cards/.card responsive card grid (h4 titles)
+    .scroll-x    wrapper for any wide table
+    .chip        inline status pill for table cells (.ok / .warn / .stop)
+    ol.decisions the decision list
+    figure.chart inline SVG chart: .chart-title, .chart-sub, .chart-legend,
+                 .chart-scroll, a <details> table view, and the --viz-* colour
+                 roles (validated for colour-vision safety — see spec.css)
+    .mock-*      board/card UI mockups — UI workshop docs only, never drawn in
+                 a spec's prose; full vocabulary in spec.css's "UI mockups" block
+    .look-frame  one of the two pictures a spec may carry: the look its
+                 brainstorm picked, which makase places in its own "The picked
+                 look" section as a frame onto look.html beside the spec.
+    .diagram-frame  the other: the diagram its brainstorm drew of the
+                 architecture, which makase places in its own "The drawn
+                 diagram" section as a frame onto diagram.html beside the
+                 spec. makase places both; neither is ever written by hand,
+                 and neither is ever a picture nobody saw.
+-->
+<main class="doc">
+
+  <h1>Spec 007: Drag-to-reorder to-dos</h1>
+  <p class="subtitle">Adds drag handles and an inline reorder script that persists list order to the server.</p>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge approved">Approved</span></dd>
+    <dt>Approved</dt><dd>2026-12-07</dd>
+    <dt>Type</dt><dd>code</dd>
+    <dt>Created</dt><dd>2026-12-07</dd>
+    <dt>Depends on</dt><dd>006</dd>
+    <dt>Merge</dt><dd>needs your approval</dd>
+    <!-- Add only while a makase-vision-check pin is set, and delete both together.
+         This is the visible half of the pin: status lives in two places and they
+         must agree. -->
+    <!-- <dt>Vision check</dt><dd><span class="badge blocked">Blocked</span> — written against the vision before <a href="../000-vision.html#am-YYYY-MM-DD-slug">this amendment</a>; not claimable until someone confirms it still stands</dd> -->
+    <!-- Same rule for the abandonment pin — add it only while makase-blocked-by-abandoned is set, and delete both together.
+    <dt>Blocked by</dt><dd><span class="badge blocked">Blocked</span> — depended on item NNN, which was <span class="badge abandoned">Abandoned</span>; not claimable until someone abandons this too or decides it stands without it</dd> -->
+  </dl>
+
+  <h2>Done when</h2>
+  <p>Each to-do row shows a grip handle and can be dragged to a new position, posting the updated order to the server so reloading the page keeps the new sequence.</p>
+
+  <h2>What</h2>
+  <p>
+    Building on <code>centred-card-ui</code>, add drag-and-drop reordering to the centred card in
+    <code>app/main.py</code> so every row matches <strong>Centred card with drag handles for reordering to-dos</strong>.
+    Each <code>li.todo</code> row carries <code>data-id="{todo.id}"</code> and a six-dot grip handle icon; non-editing
+    rows are marked <code>draggable="true"</code>, while a row currently open for inline title editing
+    (<code>todo.id == editing_id</code>) omits <code>draggable="true"</code> so dragging does not interfere with
+    selecting text inside its title input.
+  </p>
+  <p>
+    A lightweight inline <code>&lt;script&gt;</code> in <code>render()</code> wires HTML5 drag-and-drop events
+    (<code>dragstart</code>, <code>dragover</code>, <code>drop</code>, <code>dragend</code>) on the to-do list,
+    reorders the dragged <code>&lt;li&gt;</code> in the DOM, and sends a <code>POST /todos/reorder</code> request
+    with JSON body <code>{"ids": [&lt;int&gt;, ...]}</code> reflecting the new full sequence of row IDs.
+    No JavaScript build step or external library is introduced.
+  </p>
+  <p>
+    On the server, <code>POST /todos/reorder</code> validates that <code>ids</code> is a permutation of the
+    current <code>todos</code> IDs (same length, no missing IDs, no unknown IDs, no duplicates). When valid,
+    it reorders <code>todos</code> in place to match <code>ids</code> and returns <code>200</code>
+    (including when <code>ids</code> matches the current order or when both <code>todos</code> and <code>ids</code>
+    are empty). When <code>ids</code> has missing, unknown, or duplicate IDs, it returns <code>400</code> and leaves
+    <code>todos</code> unchanged; malformed JSON or non-integer IDs return <code>422</code> and leave
+    <code>todos</code> unchanged. Subsequent <code>GET /</code>, toggle, edit, and delete requests preserve the
+    reordered sequence, and adding a new to-do appends it at the end.
+  </p>
+  <p>
+    This item does not add persistence across server restarts (<code>todos</code> remains in-memory) and does not
+    add keyboard-only reorder controls or multi-row selection.
+  </p>
+  <p class="note">
+    <strong>By-hand check for the merge gate:</strong> open <code>GET /</code> in a browser, confirm every row
+    shows the grip handle from <strong>Centred card with drag handles for reordering to-dos</strong>, drag a row
+    to a different position, and reload the page to verify the new sequence persists.
+  </p>
+
+  <h3>Touchpoints</h3>
+  <ul>
+    <li><code>app/main.py</code> — <code>item(todo, editing_id)</code>: add <code>data-id</code>, <code>draggable="true"</code> (when not editing), and the grip handle markup; <code>render(editing_id)</code>: add grip/drag CSS and the inline reorder <code>&lt;script&gt;</code>; new <code>reorder</code> route at <code>POST /todos/reorder</code>. Existing routes (<code>page</code>, <code>create</code>, <code>toggle</code>, <code>delete_todo</code>, <code>edit_title</code>), <code>Todo</code>, <code>add()</code>, <code>reset()</code>, and <code>remaining()</code> must not change their behaviour.</li>
+    <li><code>tests/test_main.py</code> — add tests covering grip handle and <code>data-id</code> rendering, non-draggable editing rows, <code>POST /todos/reorder</code> validation and reordering, and order preservation across reload, toggle, edit, delete, and add.</li>
+  </ul>
+
+  <h3>Cases</h3>
+  <ol>
+    <li>Opening <code>GET /</code> renders each <code>li.todo</code> row with a grip handle, <code>data-id="{todo.id}"</code>, and <code>draggable="true"</code>.</li>
+    <li>Opening <code>GET /?edit={id}</code> omits <code>draggable="true"</code> on the editing row so text selection in the title input works, while other rows remain draggable.</li>
+    <li>Posting <code>POST /todos/reorder</code> with a valid permutation of all current <code>todo.id</code> values reorders <code>todos</code> to that sequence, returns <code>200</code>, and a subsequent <code>GET /</code> renders the rows in the new order.</li>
+    <li>Posting <code>POST /todos/reorder</code> with the existing order (no-op drop) returns <code>200</code> and leaves <code>todos</code> unchanged.</li>
+    <li>Posting <code>POST /todos/reorder</code> with <code>{"ids": []}</code> when <code>todos</code> is empty returns <code>200</code>; when <code>todos</code> is non-empty it returns <code>400</code> and leaves <code>todos</code> unchanged.</li>
+    <li>Posting <code>POST /todos/reorder</code> with missing IDs, unknown IDs, or duplicate IDs returns <code>400</code> and leaves <code>todos</code> unchanged.</li>
+    <li>Posting <code>POST /todos/reorder</code> with malformed JSON or non-integer IDs returns <code>422</code> and leaves <code>todos</code> unchanged.</li>
+    <li>Toggling, editing, or deleting a row after reordering preserves the reordered sequence of the remaining items; adding a new to-do appends it to the end of the reordered list.</li>
+  </ol>
+
+  <h2 id="look">The picked look: Centred card with drag handles for reordering to-dos</h2>
+  <p>Shown in the brainstorm as the look settled so far: <strong>Centred card with drag handles for reordering to-dos</strong>. makase placed it exactly as it was drawn; its source is <a href="look.html"><code>look.html</code></a>, beside this file. The build matches its layout, hierarchy, placement and token values, not its pixels, and its text is placeholder.</p>
+  <iframe class="look-frame" src="look.html" sandbox="" width="640" height="200" title="The picked look: Centred card with drag handles for reordering to-dos"></iframe>
+
+  <h2>Decisions</h2>
+  <ol class="decisions">
+    <li><strong>Lightweight inline <code>&lt;script&gt;</code> in <code>app/main.py</code> using HTML5 Drag and Drop</strong>: chosen over adding a front-end build step or external JS library — pairs with the vision amendment allowing lightweight inline JavaScript while keeping zero build tooling.</li>
+    <li><strong>Whole-list permutation endpoint <code>POST /todos/reorder</code> with <code>{"ids": [...]}</code> (makase chose this)</strong>: chosen over relative move endpoints (move-before/move-after) — keeps client and server order atomic and rejects stale or partial payloads cleanly with <code>400</code>.</li>
+    <li><strong>Disable dragging on the row in inline-edit mode (makase chose this)</strong>: omit <code>draggable="true"</code> when <code>todo.id == editing_id</code> so dragging does not interfere with selecting text in the title input.</li>
+  </ol>
+
+</main>
+<footer class="doc-footer">
+  makase · spec-driven development · <a href="../000-vision.html">vision</a>
+</footer>
+</body>
+</html>

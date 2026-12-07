@@ -1,0 +1,171 @@
+<!doctype html>
+<!--
+  makase spec template. Copy to .makase/specs/NNN-slug/spec.html and fill in.
+  The <meta name="makase-*"> tags are machine-readable: the orchestrator greps
+  them to build the queue. Keep them accurate, keep the visible badge in sync
+  with the meta status. Five of them are optional pins, documented inline
+  below — leave a pin's tag out entirely when you have nothing to pin.
+  Three of the five share one rule: makase may write it, only a human clears
+  it, and the item is not claimable while it is present.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spec 006: Centred card UI overhaul</title>
+  <meta name="makase-status" content="Approved">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="006">
+  <meta name="makase-walk" content="short">
+  <meta name="makase-walk-says" content="short: rated 2 of 5 by claude-haiku-5-5. Confined to render() and item() in one file plus its tests, and the key decisions are already settled, but the inline CSS for light and dark themes and the markup changes will likely exceed 5,000 characters.">
+  <!-- Optional. Only for pinned dependencies you set by hand: a comma-separated
+       list of item ids this one cannot start before. The analyzer derives edges
+       on its own and may add to this, but never overwrites what is pinned here.
+       Leave the tag out entirely when you have nothing to pin. -->
+  <meta name="makase-depends-on" content="">
+  <!-- Optional. "auto" pre-approves this item for merge without the human gate;
+       absent or "ask" means the merge waits for you (ADR 003). Set it in the
+       same act as approving the spec — a standing permission to skip a gate is
+       a decision, so it belongs in git rather than in a settings screen. -->
+  <meta name="makase-merge" content="auto">
+  <!-- Written by makase, cleared by a human. Names the vision amendment whose
+       change may have invalidated this spec — the anchor id of an <dd> in the
+       vision's amendment log, e.g. "am-2026-08-28-chat-rule". While it is
+       present the item is NOT claimable: re-spec it or decide it still stands,
+       then delete the tag and its visible note. -->
+  <meta name="makase-vision-check" content="">
+  <!-- Written by makase, cleared by a human. Names an item this one depended on
+       that has since been Abandoned (ADR 006), e.g. "007". While it is present
+       the item is NOT claimable: abandon this item too, or decide it stands
+       without that dependency, then delete the tag and its visible note.
+       Abandoning never cascades — this pin is what makes a human look. -->
+  <meta name="makase-blocked-by-abandoned" content="">
+  <!-- Optional, research specs only: the makase-reading pin says how far the
+       research reads. Its content is one of three values: repo (the repository
+       only), light (one reader and a few pages outside) or web (the full
+       fan-out of subagents). Absent means web, and the pin is ignored on every
+       other type. A brainstorm landing stamps it, with a visible Reading row
+       after Type; a hand-written research spec adds the tag after makase-id
+       itself. The tag is deliberately not spelled out here, because a
+       commented-out tag would be found by the tools that edit the head. -->
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<!--
+  Everything visual comes from assets/spec.css — never inline CSS here.
+  Class vocabulary it provides, all optional beyond .doc / .meta / .badge:
+
+    .subtitle    serif italic standfirst under the h1
+    .eyebrow     small mono uppercase label; sits above a heading or opens a card
+    .tldr        boxed lead summary — the "read this if nothing else" block
+    .note        accent callout        .warn-box  caution callout
+    .verdict     bordered conclusion box, heavier than .note
+    blockquote   serif pull-quote; put attribution in a <cite>
+    .cards/.card responsive card grid (h4 titles)
+    .scroll-x    wrapper for any wide table
+    .chip        inline status pill for table cells (.ok / .warn / .stop)
+    ol.decisions the decision list
+    figure.chart inline SVG chart: .chart-title, .chart-sub, .chart-legend,
+                 .chart-scroll, a <details> table view, and the --viz-* colour
+                 roles (validated for colour-vision safety — see spec.css)
+    .mock-*      board/card UI mockups — UI workshop docs only, never drawn in
+                 a spec's prose; full vocabulary in spec.css's "UI mockups" block
+    .look-frame  one of the two pictures a spec may carry: the look its
+                 brainstorm picked, which makase places in its own "The picked
+                 look" section as a frame onto look.html beside the spec.
+    .diagram-frame  the other: the diagram its brainstorm drew of the
+                 architecture, which makase places in its own "The drawn
+                 diagram" section as a frame onto diagram.html beside the
+                 spec. makase places both; neither is ever written by hand,
+                 and neither is ever a picture nobody saw.
+-->
+<main class="doc">
+
+  <h1>Spec 006: Centred card UI overhaul</h1>
+  <p class="subtitle">Restyles the server-rendered to-do page as a centred card with checkbox rows and polished controls.</p>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge approved">Approved</span></dd>
+    <dt>Approved</dt><dd>2026-12-07</dd>
+    <dt>Type</dt><dd>code</dd>
+    <dt>Created</dt><dd>2026-12-07</dd>
+    <dt>Depends on</dt><dd>&mdash;</dd>
+    <dt>Merge</dt><dd>pre-approved</dd>
+    <!-- Add only while a makase-vision-check pin is set, and delete both together.
+         This is the visible half of the pin: status lives in two places and they
+         must agree. -->
+    <!-- <dt>Vision check</dt><dd><span class="badge blocked">Blocked</span> — written against the vision before <a href="../000-vision.html#am-YYYY-MM-DD-slug">this amendment</a>; not claimable until someone confirms it still stands</dd> -->
+    <!-- Same rule for the abandonment pin — add it only while makase-blocked-by-abandoned is set, and delete both together.
+    <dt>Blocked by</dt><dd><span class="badge blocked">Blocked</span> — depended on item NNN, which was <span class="badge abandoned">Abandoned</span>; not claimable until someone abandons this too or decides it stands without it</dd> -->
+  </dl>
+
+  <h2>Done when</h2>
+  <p>Opening the page shows a centred card on a soft canvas with a header, remaining-count label, checkbox-style rows, and styled add, edit, and delete controls in light and dark themes. Existing toggle, add, edit, and delete actions continue to work.</p>
+
+  <h2>What</h2>
+  <p>
+    Overhaul the inline CSS and HTML markup in <code>app/main.py</code> (<code>render()</code> and <code>item()</code>)
+    to present the to-do list in the layout and visual style of <strong>Centred card on a soft canvas with checkbox rows and styled buttons in app/main.py</strong>.
+    The page remains a single server-rendered HTML document with no template engine and no front-end build step,
+    supporting both light and dark themes via <code>@media (prefers-color-scheme: dark)</code> anchored on the existing
+    <code>#ffffff</code> and <code>#18181b</code> palette.
+  </p>
+  <p>
+    The <code>&lt;main&gt;</code> element becomes a centred card on a soft canvas, containing the <code>&lt;h1&gt;</code> header,
+    the <code>p.remaining</code> count label from <code>remaining()</code>, the <code>&lt;ul&gt;</code> list of to-do rows,
+    and the bottom <code>form.add</code> bar. Each <code>li.todo</code> row keeps its existing server-side form structure:
+    a <code>form.toggle</code> (<code>POST /todos/{todo_id}/toggle</code>) whose button renders a checkbox-style affordance
+    alongside the escaped title (struck through with <code>&lt;s&gt;</code> when <code>todo.done</code> is true),
+    a styled <code>Edit</code> link (<code>/?edit={todo.id}</code>), and a sibling <code>form.delete</code>
+    (<code>POST /todos/{todo_id}/delete</code>) with the cross-icon <code>button.del-btn</code> placed outside
+    <code>form.toggle</code> so deleting never toggles the row. When <code>editing_id</code> matches a row,
+    it renders <code>form.edit</code> (<code>POST /todos/{todo.id}/title</code>) with a styled text input,
+    Save button, and Cancel link (<code>href="/"</code>) alongside the sibling delete form.
+  </p>
+  <p>
+    This item does not add client-side JavaScript, drag handles, or list reordering (those belong to
+    <code>drag-reorder-todos</code>), and does not change any route paths, HTTP status codes, or in-memory storage.
+  </p>
+  <p class="note">
+    <strong>By-hand check for the merge gate:</strong> open <code>GET /</code> in a browser under both light and dark
+    OS colour schemes and verify against <strong>Centred card on a soft canvas with checkbox rows and styled buttons in app/main.py</strong>
+    that the card is centred on the soft canvas, checkbox affordances and hover/focus states read cleanly, and add, edit, and delete controls align without clipping.
+  </p>
+
+  <h3>Touchpoints</h3>
+  <ul>
+    <li><code>app/main.py</code> — <code>item(todo, editing_id)</code> and <code>render(editing_id)</code>: update row markup and inline <code>&lt;style&gt;</code> CSS for the centred card, checkbox-style toggle button, and styled add, edit, and delete controls in light and dark themes. <code>Todo</code>, <code>STARTERS</code>, <code>todos</code>, <code>reset()</code>, <code>add()</code>, <code>remaining()</code>, and routes <code>page</code>, <code>create</code>, <code>toggle</code>, <code>delete_todo</code>, and <code>edit_title</code> must not change behaviour or signatures.</li>
+    <li><code>tests/test_main.py</code> — existing route and rendering tests: keep all existing action assertions passing and add or adjust markup assertions only as needed for the new card and checkbox-row HTML.</li>
+  </ul>
+
+  <h3>Cases</h3>
+  <ol>
+    <li>Opening <code>GET /</code> with the seeded list renders a <code>&lt;main&gt;</code> card with the <code>&lt;h1&gt;</code> heading, <code>4 left</code>, each row's checkbox-style toggle form (<code>POST /todos/{id}/toggle</code>), <code>Edit</code> link (<code>/?edit={id}</code>), sibling delete form (<code>POST /todos/{id}/delete</code>), and the add form (<code>POST /todos</code>).</li>
+    <li>Opening <code>GET /</code> when <code>todos</code> is empty renders the card with <code>Nothing left</code>, no <code>li.todo</code> rows, and the add form still present.</li>
+    <li>Opening <code>GET /</code> when every to-do is done renders <code>Nothing left</code> (never <code>0 left</code>) and every row in its done state with <code>&lt;s&gt;</code> around the title.</li>
+    <li>Submitting <code>POST /todos/{id}/toggle</code> on an undone or done row flips <code>todo.done</code>, redirects <code>303</code> to <code>/</code>, and updates the remaining count and row done markup.</li>
+    <li>Submitting <code>POST /todos</code> with a non-blank title adds the HTML-escaped to-do and redirects <code>303</code> to <code>/</code>; submitting a blank or whitespace-only title redirects <code>303</code> to <code>/</code> with the list unchanged.</li>
+    <li>Opening <code>GET /?edit={id}</code> for an existing to-do (done or undone) opens <code>form.edit</code> (<code>POST /todos/{id}/title</code>) with the escaped title, Save button, and Cancel link (<code>href="/"</code>) only on that row; a non-numeric or unknown <code>edit</code> parameter renders the normal list with no open edit form.</li>
+    <li>Submitting <code>POST /todos/{id}/title</code> with a non-blank title updates only that to-do's title and redirects <code>303</code> to <code>/</code>; submitting a blank title leaves the title unchanged and redirects <code>303</code> to <code>/</code>.</li>
+    <li>Submitting <code>POST /todos/{id}/delete</code> removes only that to-do, redirects <code>303</code> to <code>/</code>, and keeps <code>form.delete</code> outside <code>&lt;/form&gt;</code> of <code>form.toggle</code>.</li>
+    <li>Submitting toggle, title edit, or delete for an unknown <code>todo_id</code> returns <code>404</code> and leaves <code>todos</code> unchanged.</li>
+  </ol>
+
+  <h2 id="look">The picked look: Centred card on a soft canvas with checkbox rows and styled buttons in app/main.py</h2>
+  <p>Picked in the brainstorm: option a, <strong>Centred card on a soft canvas with checkbox rows and styled buttons in app/main.py</strong>, of question 1, “Which visual direction should the page take?”. makase placed it exactly as it was drawn; its source is <a href="look.html"><code>look.html</code></a>, beside this file. The build matches its layout, hierarchy, placement and token values, not its pixels, and its text is placeholder.</p>
+  <iframe class="look-frame" src="look.html" sandbox="" width="640" height="200" title="The picked look: Centred card on a soft canvas with checkbox rows and styled buttons in app/main.py"></iframe>
+
+  <h2>Decisions</h2>
+  <ol class="decisions">
+    <li><strong>Centred card on a soft canvas (option a)</strong>: chosen over a borderless editorial list with hairline dividers (option b) and a compact toolbar header with full-width rows (option c) — gives the list clear visual structure and hierarchy while staying small and readable in <code>app/main.py</code>.</li>
+    <li><strong>Inline CSS in <code>app/main.py</code> with no template engine or front-end build</strong>: keep all styling inside <code>render()</code>'s <code>&lt;style&gt;</code> tag using the existing <code>#ffffff</code> / <code>#18181b</code> light and dark palette — avoids adding template dependencies or build tooling for one page.</li>
+    <li><strong>Preserve existing HTML-form routes and sibling delete form</strong>: keep <code>POST /todos/{id}/toggle</code>, <code>POST /todos/{id}/title</code>, <code>POST /todos/{id}/delete</code>, and <code>GET /?edit={id}</code> unchanged with <code>form.delete</code> outside <code>form.toggle</code> — preserves pure server-rendered reliability.</li>
+    <li><strong>Checkbox affordance inside <code>form.toggle</code> (makase chose this)</strong>: draw the checkbox indicator inside <code>&lt;button class="line"&gt;</code> via CSS/SVG rather than an <code>&lt;input type="checkbox"&gt;</code> driven by JavaScript — keeps row toggling working with zero client script.</li>
+  </ol>
+
+</main>
+<footer class="doc-footer">
+  makase · spec-driven development · <a href="../000-vision.html">vision</a>
+</footer>
+</body>
+</html>
