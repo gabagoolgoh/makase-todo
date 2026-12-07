@@ -49,6 +49,14 @@ def add(title: str) -> Todo:
     return todo
 
 
+def remaining() -> str:
+    """How many to-dos are not done yet, as a line for the page."""
+    left = sum(1 for todo in todos if not todo.done)
+    if left == 0:
+        return "Nothing left"
+    return f"{left} left"
+
+
 def item(todo: Todo) -> str:
     """One to-do's list item: its escaped title, struck through once it is done, and a *Done*
     button beside it until then."""
@@ -84,6 +92,7 @@ def render() -> str:
 <body>
   <main>
     <h1>To-dos</h1>
+    <p class="remaining">{remaining()}</p>
     <ul>
 {items}
     </ul>

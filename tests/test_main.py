@@ -79,3 +79,21 @@ def test_an_unknown_todo_is_404() -> None:
 
     assert response.status_code == 404
     assert [one.done for one in main.todos] == before
+
+
+def test_the_page_shows_how_many_are_left() -> None:
+    assert "4 left" in client.get("/").text
+
+    client.post("/todos", data={"title": "Fix the bike"})
+
+    assert "5 left" in client.get("/").text
+
+
+def test_the_page_says_nothing_left_when_all_are_done() -> None:
+    for todo in main.todos:
+        todo.done = True
+
+    page = client.get("/").text
+
+    assert "Nothing left" in page
+    assert "0 left" not in page
