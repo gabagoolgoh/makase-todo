@@ -62,25 +62,107 @@ def test_a_title_is_escaped() -> None:
     assert "<b>bold</b>" not in page
 
 
-def test_marking_a_todo_done_strikes_it_through() -> None:
-    todo = main.add("Wash the car")
+def todo_line(page: str, todo_id: int) -> str:
+    marker = f'action="/todos/{todo_id}/toggle"'
+    for chunk in page.split("</li>"):
+        if marker in chunk:
+            return chunk
+    raise AssertionError(f"no toggle line for to-do {todo_id}")
 
-    response = client.post(f"/todos/{todo.id}/done", follow_redirects=False)
+
+def test_case_1_no_done_button_and_clickable_lines() -> None:
+    page = client.get("/").text
+
+    assert "Done" not in page
+    for todo in main.todos:
+        line = todo_line(page, todo.id)
+        assert todo.title in line
+        if todo.done:
+            assert "<s>" in line
+        else:
+            assert "<s>" not in line
+
+
+def test_case_2_clicking_an_undone_line_marks_it_done_and_decrements_remaining() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    assert "4 left" in client.get("/").text
+
+    response = client.post(f"/todos/{todo.id}/toggle", follow_redirects=False)
 
     assert response.status_code == 303
     assert response.headers["location"] == "/"
     assert todo.done
-    assert main.item(todo) in client.get("/").text
+    page = client.get("/").text
+    assert "3 left" in page
+    assert f"<s>{todo.title}</s>" in todo_line(page, todo.id)
 
 
-def test_an_unknown_todo_is_404() -> None:
+def test_case_3_clicking_a_done_line_marks_it_undone_and_increments_remaining() -> None:
+    todo = next(one for one in main.todos if one.done)
+    assert "4 left" in client.get("/").text
+
+    response = client.post(f"/todos/{todo.id}/toggle", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert not todo.done
+    page = client.get("/").text
+    assert "5 left" in page
+    assert "<s>" not in todo_line(page, todo.id)
+
+
+def test_case_4_repeated_clicks_alternate_done_and_remaining() -> None:
+    todo = next(one for one in main.todos if not one.done)
+
+    for done, count in ((True, "3 left"), (False, "4 left"), (True, "3 left")):
+        response = client.post(f"/todos/{todo.id}/toggle", follow_redirects=False)
+
+        assert response.status_code == 303
+        assert todo.done is done
+        assert count in client.get("/").text
+
+
+def test_case_5_unknown_todo_toggle_is_404_and_changes_nothing() -> None:
     before = [one.done for one in main.todos]
     unknown = max(one.id for one in main.todos) + 1
 
-    response = client.post(f"/todos/{unknown}/done", follow_redirects=False)
+    response = client.post(f"/todos/{unknown}/toggle", follow_redirects=False)
 
     assert response.status_code == 404
     assert [one.done for one in main.todos] == before
+
+
+def test_case_6_escaped_title_toggles_both_ways() -> None:
+    client.post("/todos", data={"title": "<b>bold</b>"})
+    todo = main.todos[-1]
+
+    page = client.get("/").text
+    assert "&lt;b&gt;bold&lt;/b&gt;" in page
+    assert "<b>bold</b>" not in page
+
+    response = client.post(f"/todos/{todo.id}/toggle", follow_redirects=False)
+    assert response.status_code == 303
+    assert todo.done
+    page = client.get("/").text
+    assert "&lt;b&gt;bold&lt;/b&gt;" in todo_line(page, todo.id)
+    assert "<b>bold</b>" not in page
+
+    response = client.post(f"/todos/{todo.id}/toggle", follow_redirects=False)
+    assert response.status_code == 303
+    assert not todo.done
+    page = client.get("/").text
+    assert "&lt;b&gt;bold&lt;/b&gt;" in todo_line(page, todo.id)
+    assert "<b>bold</b>" not in page
+
+
+def test_case_7_empty_list_shows_nothing_left_without_todo_lines() -> None:
+    main.todos.clear()
+
+    page = client.get("/").text
+
+    assert "Nothing left" in page
+    assert "Done" not in page
+    assert 'action="/todos/' not in page
 
 
 def test_the_page_shows_how_many_are_left() -> None:

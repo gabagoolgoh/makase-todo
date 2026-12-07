@@ -58,9 +58,9 @@ def remaining() -> str:
 
 
 def item(todo: Todo, editing_id: int | None = None) -> str:
-    """One to-do's list item: its escaped title, struck through once it is done, with *Done*
-    and *Edit* beside it, or, when ``editing_id`` is its id, an inline form with *Save* and
-    *Cancel* for changing the title."""
+    """One to-do's list item: its escaped title as a clickable line that toggles done,
+    struck through once it is done, with *Edit* beside it, or, when ``editing_id`` is its
+    id, an inline form with *Save* and *Cancel* for changing the title."""
     if todo.id == editing_id:
         return (
             f'      <li class="todo editing">'
@@ -71,14 +71,15 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
             "</form></li>"
         )
     title = html.escape(todo.title)
+    label = f"<s>{title}</s>" if todo.done else title
+    state = " done" if todo.done else ""
     edit = f'<a class="edit" href="/?edit={todo.id}">Edit</a>'
-    if todo.done:
-        return f'      <li class="todo done"><s>{title}</s> {edit}</li>'
-    done = (
-        f'<form class="done" method="post" action="/todos/{todo.id}/done">'
-        '<button type="submit">Done</button></form>'
+    return (
+        f'      <li class="todo{state}">'
+        f'<form class="toggle" method="post" action="/todos/{todo.id}/toggle">'
+        f'<button class="line" type="submit">{label}</button>'
+        f"</form> {edit}</li>"
     )
-    return f'      <li class="todo">{title} {done} {edit}</li>'
 
 
 def render(editing_id: int | None = None) -> str:
@@ -92,20 +93,45 @@ def render(editing_id: int | None = None) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>To-dos</title>
   <style>
-    body {{ font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; }}
-    body {{ padding: 0 1rem; }}
-    body {{ font-size: 14px; }}
-    ul {{ padding-left: 1.2rem; }}
-    li {{ margin: 0.3rem 0; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }}
-    form.add {{ display: flex; gap: 0.5rem; margin-top: 1rem; }}
-    form.add input {{ flex: 1; }}
-    form.done {{ display: inline; }}
+    body {{
+      font-family: system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.35;
+      background: #ffffff;
+      color: #111111;
+      margin: 0;
+      padding: 8px 14px;
+    }}
+    main {{ max-width: 32rem; }}
+    h1 {{ font-size: 17px; margin: 0 0 2px; }}
+    p.remaining {{ margin: 0 0 6px; font-size: 12px; color: #555555; }}
+    ul {{ margin: 0 0 8px; padding-left: 1.2rem; }}
+    li.todo {{ margin: 2px 0; }}
+    form.toggle {{ display: inline; }}
+    button.line {{
+      background: none;
+      border: none;
+      padding: 1px 4px;
+      margin-left: -4px;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      text-align: left;
+      border-radius: 3px;
+    }}
+    button.line:hover {{ background: rgba(0, 0, 0, 0.06); }}
+    li.done button.line {{ text-decoration: line-through; color: #666666; }}
+    form.add {{ display: flex; gap: 6px; }}
+    form.add input {{ flex: 1; font: inherit; padding: 2px 6px; }}
+    form.add button {{ font: inherit; padding: 2px 8px; }}
     form.edit {{ display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 0; }}
     form.edit input {{ font: inherit; padding: 2px 6px; min-width: 0; flex: 1; }}
     button, a {{ font: inherit; }}
     @media (prefers-color-scheme: dark) {{
       body {{ background: #18181b; color: #f4f4f5; }}
-      input, button {{ background: #27272a; color: #f4f4f5; border: 1px solid #52525b; border-radius: 3px; }}
+      p.remaining, li.done button.line {{ color: #a1a1aa; }}
+      button.line:hover {{ background: rgba(255, 255, 255, 0.09); }}
+      form.add input, form.edit input {{ background: #27272a; color: #f4f4f5; border: 1px solid #3f3f46; }}
       a {{ color: #93c5fd; }}
     }}
   </style>
@@ -153,13 +179,14 @@ def create(title: Annotated[str, Form()] = "") -> RedirectResponse:
     return RedirectResponse("/", status_code=303)
 
 
-@app.post("/todos/{todo_id}/done")
-def mark_done(todo_id: int) -> RedirectResponse:
-    """Mark one to-do done, then send the browser back to the page. An unknown id is 404."""
+@app.post("/todos/{todo_id}/toggle")
+def toggle(todo_id: int) -> RedirectResponse:
+    """Flip one to-do between done and undone, then send the browser back to the page. An
+    unknown id is 404."""
     todo = next((one for one in todos if one.id == todo_id), None)
     if todo is None:
         raise HTTPException(status_code=404, detail="There is no such to-do.")
-    todo.done = True
+    todo.done = not todo.done
     return RedirectResponse("/", status_code=303)
 
 
