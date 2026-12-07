@@ -24,9 +24,9 @@
 </table>
 
 <ol class="tasks">
-  <li data-group="A">☐ <strong>A1. <code>tests/test_main.py</code>: a <code>TestClient</code> test that the page shows the starter to-dos' unfinished count and that adding a to-do raises it by one.</strong></li>
-  <li data-group="A">☐ <strong>A2. <code>tests/test_main.py</code>: a <code>TestClient</code> test that marking every to-do done makes the page say <q>Nothing left</q>.</strong></li>
-  <li data-group="A">☐ <strong>A3. <code>app/main.py</code>: render <q>N left</q> on its own line under the heading, counting to-dos whose <code>done</code> flag is not set, with <q>1 left</q> for one and <q>Nothing left</q> for none.</strong></li>
+  <li data-group="A">☑ <strong>A1. <code>tests/test_main.py</code>: a <code>TestClient</code> test that the page shows the starter to-dos' unfinished count and that adding a to-do raises it by one.</strong><br>✓ <code>uv run pytest tests/test_main.py::test_the_page_shows_how_many_are_left -q</code>: 1 failed as expected before the count is rendered (<code>assert '4 left' in ...</code>).</li>
+  <li data-group="A">☑ <strong>A2. <code>tests/test_main.py</code>: a <code>TestClient</code> test that marking every to-do done makes the page say <q>Nothing left</q>.</strong><br>✓ <code>uv run pytest tests/test_main.py::test_the_page_says_nothing_left_when_all_are_done -q</code>: 1 failed as expected before the count is rendered (<code>assert 'Nothing left' in ...</code>).</li>
+  <li data-group="A">☑ <strong>A3. <code>app/main.py</code>: render <q>N left</q> on its own line under the heading, counting to-dos whose <code>done</code> flag is not set, with <q>1 left</q> for one and <q>Nothing left</q> for none.</strong><br>✓ <code>uv run pytest tests/test_main.py -q</code>: 9 passed.</li>
 </ol>
 
 </main>
