@@ -6,7 +6,7 @@ import html
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import FastAPI, Form, HTTPException
+from fastapi import Body, FastAPI, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 app = FastAPI(title="makase-todo")
@@ -74,7 +74,8 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
     )
     if todo.id == editing_id:
         return (
-            f'      <li class="todo editing">'
+            f'      <li class="todo editing" data-id="{todo.id}">'
+            f'<span class="grip" aria-hidden="true">&#8942;&#8942;</span>'
             f'<form class="edit" method="post" action="/todos/{todo.id}/title">'
             f'<input class="inp" name="title" value="{html.escape(todo.title)}" aria-label="Title">'
             '<button class="btn" type="submit">Save</button>'
@@ -86,7 +87,8 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
     check = "&#10003;" if todo.done else ""
     edit = f'<a class="edit" href="/?edit={todo.id}">Edit</a>'
     return (
-        f'      <li class="todo{state}">'
+        f'      <li class="todo{state}" data-id="{todo.id}" draggable="true">'
+        f'<span class="grip" aria-hidden="true">&#8942;&#8942;</span>'
         f'<form class="toggle" method="post" action="/todos/{todo.id}/toggle">'
         f'<button class="line" type="submit">'
         f'<span class="chk" aria-hidden="true">{check}</span>'
@@ -100,6 +102,48 @@ def render(editing_id: int | None = None) -> str:
     """The whole page, as one HTML string, with the to-do whose id is ``editing_id`` open
     for inline editing."""
     items = "\n".join(item(todo, editing_id) for todo in todos)
+    drag_script = """
+  <script>
+    (() => {
+      const list = document.querySelector('ul.list');
+      if (!list) return;
+      let dragged = null;
+
+      list.addEventListener('dragstart', (event) => {
+        dragged = event.target.closest('li.todo');
+        if (!dragged) return;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', dragged.dataset.id);
+        dragged.classList.add('dragging');
+      });
+
+      list.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        const over = event.target.closest('li.todo');
+        if (!dragged || !over || over === dragged) return;
+        const box = over.getBoundingClientRect();
+        const after = event.clientY > box.top + box.height / 2;
+        list.insertBefore(dragged, after ? over.nextSibling : over);
+      });
+
+      list.addEventListener('drop', (event) => {
+        event.preventDefault();
+      });
+
+      list.addEventListener('dragend', () => {
+        if (!dragged) return;
+        dragged.classList.remove('dragging');
+        const ids = Array.from(list.querySelectorAll('li.todo')).map((row) => Number(row.dataset.id));
+        fetch('/todos/reorder', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ids}),
+        });
+        dragged = null;
+      });
+    })();
+  </script>
+"""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -143,6 +187,15 @@ def render(editing_id: int | None = None) -> str:
       border-radius: 6px;
     }}
     li.todo:hover {{ background: #f4f4f5; }}
+    .grip {{
+      color: #a1a1aa;
+      font-size: 12px;
+      letter-spacing: -1px;
+      cursor: grab;
+      user-select: none;
+      flex-shrink: 0;
+    }}
+    li.todo.dragging {{ opacity: 0.5; }}
     form.toggle {{ flex: 1; min-width: 0; }}
     button.line {{
       display: flex;
@@ -225,6 +278,7 @@ def render(editing_id: int | None = None) -> str:
       main.card {{ background: #18181b; border-color: #27272a; box-shadow: none; }}
       p.remaining, li.done span.title, a.edit, a.cancel, button.del-btn {{ color: #a1a1aa; }}
       li.todo:hover {{ background: #27272a; }}
+      .grip {{ color: #71717a; }}
       span.chk {{ border-color: #52525b; }}
       li.done span.chk {{ background: #f4f4f5; border-color: #f4f4f5; color: #18181b; }}
       a.edit:hover, a.cancel:hover {{ color: #f4f4f5; }}
@@ -247,7 +301,7 @@ def render(editing_id: int | None = None) -> str:
       <input class="inp" name="title" placeholder="What needs doing?" aria-label="New to-do">
       <button class="btn" type="submit">Add</button>
     </form>
-  </main>
+  </main>{drag_script}
 </body>
 </html>
 """
@@ -314,6 +368,22 @@ def edit_title(todo_id: int, title: Annotated[str, Form()] = "") -> RedirectResp
     if cleaned:
         todo.title = cleaned
     return RedirectResponse("/", status_code=303)
+
+
+@app.post("/todos/reorder")
+def reorder(ids: Annotated[list[int], Body(embed=True)]) -> dict[str, bool]:
+    """Replace the list order with the posted sequence of every to-do id. A payload that is
+    not a permutation of the current ids is 400 and leaves the list unchanged."""
+    current_ids = [todo.id for todo in todos]
+    if (
+        len(ids) != len(current_ids)
+        or len(set(ids)) != len(ids)
+        or set(ids) != set(current_ids)
+    ):
+        raise HTTPException(status_code=400, detail="The order must list every to-do once.")
+    by_id = {todo.id: todo for todo in todos}
+    todos[:] = [by_id[todo_id] for todo_id in ids]
+    return {"ok": True}
 
 
 reset()
