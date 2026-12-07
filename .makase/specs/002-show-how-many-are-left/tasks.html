@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks 002: Show how many are left</title>
+  <meta name="makase-status" content="Proposed">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="002">
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<main class="doc">
+
+  <h1>Tasks 002: Show how many are left</h1>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge proposed">Proposed</span></dd>
+    <dt>Spec</dt><dd><a href="spec.html">Show how many are left</a></dd>
+  </dl>
+
+<table class="groups">
+  <tr><td>A</td><td>Show the number of unfinished to-dos on the page</td></tr>
+</table>
+
+<ol class="tasks">
+  <li data-group="A">☐ <strong>A1. <code>tests/test_main.py</code>: a <code>TestClient</code> test that the page shows the starter to-dos' unfinished count and that adding a to-do raises it by one.</strong></li>
+  <li data-group="A">☐ <strong>A2. <code>tests/test_main.py</code>: a <code>TestClient</code> test that marking every to-do done makes the page say <q>Nothing left</q>.</strong></li>
+  <li data-group="A">☐ <strong>A3. <code>app/main.py</code>: render <q>N left</q> on its own line under the heading, counting to-dos whose <code>done</code> flag is not set, with <q>1 left</q> for one and <q>Nothing left</q> for none.</strong></li>
+</ol>
+
+</main>
+</body>
+</html>
