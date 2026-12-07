@@ -464,3 +464,164 @@ def test_case_9_every_open_and_done_row_has_a_labelled_delete_form_of_its_own() 
         assert "Delete" in label.group(1)
         # The delete form sits outside the row's toggle form: the toggle form closes first.
         assert row.index("</form>") < row.index(f'action="/todos/{todo.id}/delete"')
+
+
+def _card(page: str) -> str:
+    """The centred card element that holds the whole to-do page."""
+    match = re.search(r"<main\b[^>]*>.*?</main>", page, re.S)
+    assert match is not None, "the page has no <main> card"
+    return match.group(0)
+
+
+def test_006_case_1_the_seeded_page_renders_the_card_with_every_control() -> None:
+    page = client.get("/").text
+    card = _card(page)
+
+    assert 'class="card"' in card
+    assert "<h1>To-dos</h1>" in card
+    assert "4 left" in card
+    for todo in main.todos:
+        row = _row_with(card, f'action="/todos/{todo.id}/toggle"')
+        assert re.search(r'<button[^>]*class="line"[^>]*>.*?class="chk"', row, re.S)
+        assert f'href="/?edit={todo.id}"' in row
+        assert f'action="/todos/{todo.id}/delete"' in row
+    assert re.search(r'<form class="add"[^>]*action="/todos"', card)
+
+
+def test_006_case_2_an_empty_list_renders_the_card_with_nothing_left() -> None:
+    main.todos.clear()
+
+    page = client.get("/").text
+    card = _card(page)
+
+    assert 'class="card"' in card
+    assert "Nothing left" in card
+    assert _rows(page) == []
+    assert re.search(r'<form class="add"[^>]*action="/todos"', card)
+
+
+def test_006_case_3_all_done_renders_nothing_left_and_struck_titles() -> None:
+    for todo in main.todos:
+        todo.done = True
+
+    page = client.get("/").text
+    card = _card(page)
+
+    assert 'class="card"' in card
+    assert "Nothing left" in card
+    assert "0 left" not in page
+    for todo in main.todos:
+        row = _row_with(card, f'action="/todos/{todo.id}/toggle"')
+        assert f"<s>{html.escape(todo.title)}</s>" in row
+
+
+def test_006_case_4_toggle_flips_done_and_the_remaining_count() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    assert "4 left" in client.get("/").text
+
+    response = client.post(f"/todos/{todo.id}/toggle", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert todo.done
+    page = client.get("/").text
+    assert "3 left" in page
+    row = _row_with(page, f'action="/todos/{todo.id}/toggle"')
+    assert f"<s>{html.escape(todo.title)}</s>" in row
+
+    response = client.post(f"/todos/{todo.id}/toggle", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert not todo.done
+    page = client.get("/").text
+    assert "4 left" in page
+    assert "<s>" not in _row_with(page, f'action="/todos/{todo.id}/toggle"')
+
+
+def test_006_case_5_adding_escapes_the_title_and_a_blank_title_changes_nothing() -> None:
+    response = client.post("/todos", data={"title": "<b>buy milk</b>"}, follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    page = client.get("/").text
+    assert "&lt;b&gt;buy milk&lt;/b&gt;" in page
+    assert "<b>buy milk</b>" not in page
+
+    before = client.get("/").text
+    response = client.post("/todos", data={"title": "   "}, follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert client.get("/").text == before
+
+
+def test_006_case_6_only_the_requested_row_opens_the_edit_form() -> None:
+    active = next(one for one in main.todos if not one.done)
+    done = next(one for one in main.todos if one.done)
+    for todo in (active, done):
+        page = client.get("/", params={"edit": todo.id}).text
+        row = _row_with(page, f'action="/todos/{todo.id}/title"')
+        assert f'value="{html.escape(todo.title)}"' in row
+        assert "Save" in row
+        assert "Cancel" in row
+        assert 'href="/"' in row
+        assert _title_forms(page) == [f'action="/todos/{todo.id}/title"']
+
+    for bad in ("not-a-number", "9999"):
+        page = client.get("/", params={"edit": bad}).text
+        assert _title_forms(page) == []
+        for todo in main.todos:
+            assert f'href="/?edit={todo.id}"' in page
+
+
+def test_006_case_7_title_update_changes_only_that_title_and_blank_leaves_it() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    order = [one.id for one in main.todos]
+    was_done = todo.done
+
+    response = client.post(
+        f"/todos/{todo.id}/title", data={"title": "  Call the plumber  "}, follow_redirects=False
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert todo.title == "Call the plumber"
+    assert todo.done is was_done
+    assert [one.id for one in main.todos] == order
+    assert "Call the plumber" in client.get("/").text
+
+    response = client.post(f"/todos/{todo.id}/title", data={"title": "  "}, follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert todo.title == "Call the plumber"
+
+
+def test_006_case_8_delete_removes_only_that_todo_and_keeps_the_form_a_sibling() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    page = client.get("/").text
+    row = _row_with(page, f'action="/todos/{todo.id}/toggle"')
+    assert row.index("</form>") < row.index(f'action="/todos/{todo.id}/delete"')
+    before = [(one.id, one.title, one.done) for one in main.todos if one.id != todo.id]
+
+    response = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert [(one.id, one.title, one.done) for one in main.todos] == before
+    assert todo.title not in client.get("/").text
+
+
+def test_006_case_9_unknown_ids_answer_404_and_change_nothing() -> None:
+    before = [(one.id, one.title, one.done) for one in main.todos]
+    unknown = max(one.id for one in main.todos) + 1
+
+    for path, data in (
+        (f"/todos/{unknown}/toggle", {}),
+        (f"/todos/{unknown}/title", {"title": "Nope"}),
+        (f"/todos/{unknown}/delete", {}),
+    ):
+        response = client.post(path, data=data, follow_redirects=False)
+        assert response.status_code == 404
+
+    assert [(one.id, one.title, one.done) for one in main.todos] == before

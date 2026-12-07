@@ -76,18 +76,22 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
         return (
             f'      <li class="todo editing">'
             f'<form class="edit" method="post" action="/todos/{todo.id}/title">'
-            f'<input name="title" value="{html.escape(todo.title)}" aria-label="Title">'
-            '<button type="submit">Save</button>'
-            '<a href="/">Cancel</a>'
+            f'<input class="inp" name="title" value="{html.escape(todo.title)}" aria-label="Title">'
+            '<button class="btn" type="submit">Save</button>'
+            '<a class="cancel" href="/">Cancel</a>'
             f"</form> {delete}</li>"
         )
     label = f"<s>{title}</s>" if todo.done else title
     state = " done" if todo.done else ""
+    check = "&#10003;" if todo.done else ""
     edit = f'<a class="edit" href="/?edit={todo.id}">Edit</a>'
     return (
         f'      <li class="todo{state}">'
         f'<form class="toggle" method="post" action="/todos/{todo.id}/toggle">'
-        f'<button class="line" type="submit">{label}</button>'
+        f'<button class="line" type="submit">'
+        f'<span class="chk" aria-hidden="true">{check}</span>'
+        f'<span class="title">{label}</span>'
+        f"</button>"
         f"</form> {edit} {delete}</li>"
     )
 
@@ -103,74 +107,145 @@ def render(editing_id: int | None = None) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>To-dos</title>
   <style>
+    * {{ box-sizing: border-box; }}
     body {{
       font-family: system-ui, sans-serif;
       font-size: 13px;
       line-height: 1.35;
-      background: #ffffff;
+      background: #f4f4f5;
       color: #111111;
       margin: 0;
-      padding: 8px 14px;
+      padding: 10px 12px;
     }}
-    main {{ max-width: 32rem; }}
-    h1 {{ font-size: 17px; margin: 0 0 2px; }}
-    p.remaining {{ margin: 0 0 6px; font-size: 12px; color: #555555; }}
-    ul {{ margin: 0 0 8px; padding-left: 1.2rem; }}
-    li.todo {{ margin: 0.35rem 0; display: flex; align-items: center; gap: 0.45rem; }}
-    form.toggle {{ display: inline; }}
+    main.card {{
+      max-width: 440px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }}
+    header.head {{
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }}
+    h1 {{ font-size: 16px; margin: 0; font-weight: 600; }}
+    p.remaining {{ margin: 0; font-size: 12px; color: #71717a; }}
+    ul.list {{ list-style: none; margin: 0 0 8px; padding: 0; }}
+    li.todo {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }}
+    li.todo:hover {{ background: #f4f4f5; }}
+    form.toggle {{ flex: 1; min-width: 0; }}
+    button.line {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      text-align: left;
+    }}
+    span.chk {{
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.5px solid #a1a1aa;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+    }}
+    li.done span.chk {{
+      background: #18181b;
+      border-color: #18181b;
+      color: #ffffff;
+    }}
+    span.title {{
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }}
+    li.done span.title {{ text-decoration: line-through; color: #71717a; }}
+    a.edit, a.cancel {{ font-size: 11px; color: #71717a; }}
+    a.edit:hover, a.cancel:hover {{ color: #111111; }}
     form.delete {{ display: inline-flex; }}
     button.del-btn {{
       background: transparent;
       border: 1px solid transparent;
       border-radius: 4px;
-      color: #777777;
+      color: #71717a;
       cursor: pointer;
-      padding: 0.15rem;
+      padding: 2px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
     }}
     button.del-btn:hover {{ color: #b91c1c; background: #fef2f2; border-color: #fecaca; }}
-    button.line {{
-      background: none;
-      border: none;
-      padding: 1px 4px;
-      margin-left: -4px;
-      font: inherit;
-      color: inherit;
-      cursor: pointer;
-      text-align: left;
-      border-radius: 3px;
-    }}
-    button.line:hover {{ background: rgba(0, 0, 0, 0.06); }}
-    li.done button.line {{ text-decoration: line-through; color: #666666; }}
     form.add {{ display: flex; gap: 6px; }}
-    form.add input {{ flex: 1; font: inherit; padding: 2px 6px; }}
-    form.add button {{ font: inherit; padding: 2px 8px; }}
-    form.edit {{ display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 0; }}
-    form.edit input {{ font: inherit; padding: 2px 6px; min-width: 0; flex: 1; }}
-    button, a {{ font: inherit; }}
+    input.inp {{
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      border: 1px solid #d4d4d8;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: inherit;
+      background: #ffffff;
+      color: #111111;
+    }}
+    button.btn {{
+      padding: 5px 10px;
+      border: none;
+      border-radius: 6px;
+      background: #18181b;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+    }}
+    form.edit {{ display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }}
     @media (prefers-color-scheme: dark) {{
-      body {{ background: #18181b; color: #f4f4f5; }}
-      p.remaining, li.done button.line {{ color: #a1a1aa; }}
-      button.line:hover {{ background: rgba(255, 255, 255, 0.09); }}
-      button.del-btn {{ color: #a1a1aa; }}
+      body {{ background: #09090b; color: #f4f4f5; }}
+      main.card {{ background: #18181b; border-color: #27272a; box-shadow: none; }}
+      p.remaining, li.done span.title, a.edit, a.cancel, button.del-btn {{ color: #a1a1aa; }}
+      li.todo:hover {{ background: #27272a; }}
+      span.chk {{ border-color: #52525b; }}
+      li.done span.chk {{ background: #f4f4f5; border-color: #f4f4f5; color: #18181b; }}
+      a.edit:hover, a.cancel:hover {{ color: #f4f4f5; }}
       button.del-btn:hover {{ color: #fca5a5; background: #2a1414; border-color: #7f1d1d; }}
-      form.add input, form.edit input {{ background: #27272a; color: #f4f4f5; border: 1px solid #3f3f46; }}
-      a {{ color: #93c5fd; }}
+      input.inp {{ background: #27272a; border-color: #3f3f46; color: #f4f4f5; }}
+      button.btn {{ background: #f4f4f5; color: #18181b; }}
     }}
   </style>
 </head>
 <body>
-  <main>
-    <h1>To-dos</h1>
-    <p class="remaining">{remaining()}</p>
-    <ul>
+  <main class="card">
+    <header class="head">
+      <h1>To-dos</h1>
+      <p class="remaining">{remaining()}</p>
+    </header>
+    <ul class="list">
 {items}
     </ul>
     <form class="add" method="post" action="/todos">
-      <input name="title" placeholder="What needs doing?" aria-label="New to-do">
-      <button type="submit">Add</button>
+      <input class="inp" name="title" placeholder="What needs doing?" aria-label="New to-do">
+      <button class="btn" type="submit">Add</button>
     </form>
   </main>
 </body>
