@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks 003: Toggle to-do by clicking line</title>
+  <meta name="makase-status" content="Complete">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="003">
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<main class="doc">
+
+  <h1>Tasks 003: Toggle to-do by clicking line</h1>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge complete">Complete</span></dd>
+    <dt>Spec</dt><dd><a href="spec.html">Toggle to-do by clicking line</a></dd>
+  </dl>
+
+<h2>What shipped</h2>
+<p>Each to-do line is now a plain-text toggle button instead of a boxed <em>Done</em> button: clicking an undone line strikes it through and decrements the remaining count, and clicking a struck-through line clears it and puts the count back, through <code>POST /todos/{todo_id}/toggle</code>.</p>
+
+<table class="groups">
+  <tr><td>A</td><td>Toggle a to-do by clicking its line instead of a Done button</td></tr>
+</table>
+
+<ol class="tasks">
+  <li data-group="A">☑ <strong>A1. <code>tests/test_main.py</code>: replace the tests that post to <code>/todos/{todo_id}/done</code> with <code>/toggle</code> tests, and add one test for each numbered case — no <code>Done</code> button, undone to done with the count decremented, done back to undone with the count incremented, repeated toggles, unknown id returning <code>404</code>, an escaped title toggling both ways, and an empty list showing <code>Nothing left</code>.</strong><br>✓ <code>uv run pytest tests/test_main.py -q</code>: 5 failed as expected before the toggle route or line rendering existed (cases 1–4 and 6); cases 5 and 7 passed from the start.</li>
+  <li data-group="A">☑ <strong>A2. <code>app/main.py</code>: replace <code>mark_done</code> with a bidirectional <code>POST /todos/{todo_id}/toggle</code> route that flips the to-do's <code>done</code> flag, redirects <code>303</code> to <code>/</code>, and answers <code>404</code> for an unknown id.</strong><br>✓ <code>uv run pytest tests/test_main.py::test_case_4_repeated_clicks_alternate_done_and_remaining tests/test_main.py::test_case_5_unknown_todo_toggle_is_404_and_changes_nothing -q</code>: 2 passed, covering both toggle directions and the unknown-id 404.</li>
+  <li data-group="A">☑ <strong>A3. <code>app/main.py</code>: render each to-do's escaped title inside a single toggle form with a plain-text submit button on both done and undone items, struck through when done, and update the inline styles in <code>render()</code> so the button reads as the line itself rather than a boxed button.</strong><br>✓ <code>uv run pytest tests/test_main.py -q</code>: 14 passed, including all seven numbered cases; the rendering and styles follow the picked look's layout, hierarchy and token values.</li>
+</ol>
+
+</main>
+</body>
+</html>
