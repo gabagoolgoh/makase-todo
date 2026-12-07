@@ -333,3 +333,134 @@ def test_case_8_an_unknown_todo_is_404_and_changes_nothing() -> None:
 
     assert response.status_code == 404
     assert [(one.id, one.title, one.done) for one in main.todos] == before
+
+
+def _delete_form(row: str, todo_id: int) -> str:
+    """The cross icon delete form for ``todo_id`` inside ``row``."""
+    match = re.search(rf'<form[^>]*action="/todos/{todo_id}/delete"[^>]*>.*?</form>', row, re.S)
+    assert match is not None, f"no delete form for to-do {todo_id}"
+    return match.group(0)
+
+
+def test_case_1_deleting_an_open_todo_removes_it_and_decrements_remaining() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    assert "4 left" in client.get("/").text
+
+    response = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert all(one.id != todo.id for one in main.todos)
+    page = client.get("/").text
+    assert todo.title not in page
+    assert "3 left" in page
+
+
+def test_case_2_deleting_a_done_todo_removes_it_and_leaves_remaining() -> None:
+    todo = next(one for one in main.todos if one.done)
+    assert "4 left" in client.get("/").text
+
+    response = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert all(one.id != todo.id for one in main.todos)
+    page = client.get("/").text
+    assert todo.title not in page
+    assert "4 left" in page
+
+
+def test_case_3_deleting_the_last_open_todo_shows_nothing_left() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    for other in main.todos:
+        if other.id != todo.id:
+            other.done = True
+
+    response = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert all(one.id != todo.id for one in main.todos)
+    page = client.get("/").text
+    assert "Nothing left" in page
+    assert "0 left" not in page
+
+
+def test_case_4_deleting_every_todo_leaves_an_empty_list_with_the_add_form() -> None:
+    for todo in list(main.todos):
+        response = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["location"] == "/"
+
+    assert main.todos == []
+    page = client.get("/").text
+    assert "Nothing left" in page
+    assert 'action="/todos"' in page
+    assert 'action="/todos/' not in page
+
+
+def test_case_5_an_unknown_delete_is_404_and_changes_nothing() -> None:
+    before = [(one.id, one.title, one.done) for one in main.todos]
+    unknown = max(one.id for one in main.todos) + 1
+
+    response = client.post(f"/todos/{unknown}/delete", follow_redirects=False)
+
+    assert response.status_code == 404
+    assert [(one.id, one.title, one.done) for one in main.todos] == before
+
+
+def test_case_6_repeating_a_delete_is_404_and_leaves_the_rest_alone() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    first = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+    assert first.status_code == 303
+    after = [(one.id, one.title, one.done) for one in main.todos]
+
+    second = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+
+    assert second.status_code == 404
+    assert [(one.id, one.title, one.done) for one in main.todos] == after
+
+
+def test_case_7_deleting_one_leaves_the_order_and_done_states_of_the_rest() -> None:
+    todo = next(one for one in main.todos if not one.done)
+    before = [(one.id, one.title, one.done) for one in main.todos if one.id != todo.id]
+
+    response = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+
+    assert response.status_code == 303
+    after = [(one.id, one.title, one.done) for one in main.todos]
+    assert after == before
+
+
+def test_case_8_adding_after_a_delete_gets_a_fresh_id_and_is_rendered() -> None:
+    before_ids = [one.id for one in main.todos]
+    todo = main.todos[0]
+
+    deleted = client.post(f"/todos/{todo.id}/delete", follow_redirects=False)
+    assert deleted.status_code == 303
+    response = client.post("/todos", data={"title": "Fix the bike"}, follow_redirects=False)
+
+    assert response.status_code == 303
+    added = main.todos[-1]
+    assert added.title == "Fix the bike"
+    assert added.id not in before_ids
+    assert before_ids.count(added.id) == 0
+    assert added.id not in [one.id for one in main.todos[:-1]]
+    assert "Fix the bike" in client.get("/").text
+
+
+def test_case_9_every_open_and_done_row_has_a_labelled_delete_form_of_its_own() -> None:
+    page = client.get("/").text
+
+    assert any(todo.done for todo in main.todos)
+    assert any(not todo.done for todo in main.todos)
+    for todo in main.todos:
+        row = _row_with(page, f'action="/todos/{todo.id}/toggle"')
+        form = _delete_form(row, todo.id)
+        assert 'method="post"' in form
+        assert "<svg" in form
+        label = re.search(r'aria-label="([^"]+)"', form)
+        assert label is not None
+        assert "Delete" in label.group(1)
+        # The delete form sits outside the row's toggle form: the toggle form closes first.
+        assert row.index("</form>") < row.index(f'action="/todos/{todo.id}/delete"')
