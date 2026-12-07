@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tasks 005: Edit a to-do's title inline</title>
-  <meta name="makase-status" content="Proposed">
+  <meta name="makase-status" content="Complete">
   <meta name="makase-type" content="code">
   <meta name="makase-id" content="005">
   <link rel="stylesheet" href="../assets/spec.css">
@@ -15,9 +15,12 @@
   <h1>Tasks 005: Edit a to-do's title inline</h1>
 
   <dl class="meta">
-    <dt>Status</dt><dd><span class="badge proposed">Proposed</span></dd>
+    <dt>Status</dt><dd><span class="badge complete">Complete</span></dd>
     <dt>Spec</dt><dd><a href="spec.html">Edit a to-do's title inline</a></dd>
   </dl>
+
+  <h2>What shipped</h2>
+  <p>Every to-do row now has an Edit link that opens that row's title as an inline form, and saving posts the trimmed title to <code>POST /todos/{todo_id}/title</code> to update it in place before redirecting to <code>/</code>, while blank titles and Cancel leave the to-do unchanged.</p>
 
 <table class="groups">
   <tr><td>A</td><td>Edit a to-do's title inline on the main page</td></tr>
