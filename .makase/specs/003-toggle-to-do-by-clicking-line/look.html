@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'"><meta name="color-scheme" content="light dark"><style>html,body{margin:0;height:100%;overflow:hidden!important}</style></head><body><style>
+  body {
+    font-family: system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    background: #ffffff;
+    color: #111111;
+    margin: 0;
+    padding: 8px 14px;
+  }
+  main { max-width: 32rem; }
+  h1 { font-size: 17px; margin: 0 0 2px; }
+  p.remaining { margin: 0 0 6px; font-size: 12px; color: #555555; }
+  ul { margin: 0 0 8px; padding-left: 1.2rem; }
+  li.todo { margin: 2px 0; }
+  button.line {
+    background: none;
+    border: none;
+    padding: 1px 4px;
+    margin-left: -4px;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+    border-radius: 3px;
+  }
+  button.line:hover { background: rgba(0, 0, 0, 0.06); }
+  li.done button.line { text-decoration: line-through; color: #666666; }
+  form.add { display: flex; gap: 6px; }
+  form.add input { flex: 1; font: inherit; padding: 2px 6px; }
+  form.add button { font: inherit; padding: 2px 8px; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #18181b; color: #f4f4f5; }
+    p.remaining, li.done button.line { color: #a1a1aa; }
+    button.line:hover { background: rgba(255, 255, 255, 0.09); }
+    form.add input { background: #27272a; color: #f4f4f5; border: 1px solid #3f3f46; }
+  }
+</style>
+<main>
+  <h1>To-dos</h1>
+  <p class="remaining">4 left</p>
+  <ul>
+    <li class="todo done"><button class="line" type="button">Buy milk</button></li>
+    <li class="todo"><button class="line" type="button">Water the plants</button></li>
+    <li class="todo"><button class="line" type="button">Call the dentist</button></li>
+    <li class="todo"><button class="line" type="button">Read a chapter of a book</button></li>
+  </ul>
+  <form class="add">
+    <input value="" placeholder="What needs doing?" aria-label="New to-do">
+    <button type="button">Add</button>
+  </form>
+</main></body></html>
