@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks 006: Centred card UI overhaul</title>
+  <meta name="makase-status" content="Complete">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="006">
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<main class="doc">
+
+  <h1>Tasks 006: Centred card UI overhaul</h1>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge complete">Complete</span></dd>
+    <dt>Spec</dt><dd><a href="spec.html">Centred card UI overhaul</a></dd>
+  </dl>
+
+<h2>What shipped</h2>
+<p>Restyled the server-rendered to-do page in <code>app/main.py</code> as a 440px centred card on a soft canvas, with a header and remaining count, checkbox-style toggle rows, and rounded add, edit, and cross-icon delete controls in light and dark themes, leaving every route and action unchanged.</p>
+
+<table class="groups">
+  <tr><td>A</td><td>Centred card UI overhaul</td></tr>
+</table>
+
+<ol class="tasks">
+  <li data-group="A">☑ <strong>A1. <code>tests/test_main.py</code>: tests for case 1 (the seeded page renders a centred <code>&lt;main&gt;</code> card holding the heading, <code>4 left</code>, each row's toggle form with a checkbox affordance, Edit link, sibling delete form, and the add form), case 2 (an empty list renders the card with <code>Nothing left</code>, no <code>li.todo</code> rows and the add form) and case 3 (all done renders <code>Nothing left</code>, never <code>0 left</code>, with every title struck through).</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k 006</code>: the three new tests for cases 1, 2 and 3 failed as expected before the restyle — the <code>&lt;main&gt;</code> had no <code>card</code> class and the toggle button had no checkbox affordance. The suite passes after A3 and A4.</li>
+  <li data-group="A">☑ <strong>A2. <code>tests/test_main.py</code>: tests for cases 4 to 9 (toggle flips done and the remaining count, add and blank add, inline edit open with escaped title and Cancel, title update and blank title, delete leaving its sibling toggle form intact, and unknown ids answering <code>404</code> without changing the list) through the routes the page posts to.</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k 006</code>: the six new tests for cases 4 to 9 passed from the start, as expected — the routes and their behaviour are unchanged by this restyle — and stayed green through A3 and A4.</li>
+  <li data-group="A">☑ <strong>A3. <code>app/main.py</code>: restyle <code>render()</code> into a centred card on a soft canvas with a header holding the <code>&lt;h1&gt;</code> and <code>p.remaining</code>, a list and a bottom add bar, with rounded fields and buttons and light and dark tokens anchored on <code>#ffffff</code> and <code>#18181b</code>.</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k 006</code>: 8 passed, 1 failed after the card, header and add bar landed — cases 2 and 3 now pass, and case 1 fails only on the checkbox affordance that A4 adds. Light and dark tokens follow the picked look: canvas <code>#f4f4f5</code> / <code>#09090b</code>, card <code>#ffffff</code> / <code>#18181b</code>, 440px centred with 10px radius.</li>
+  <li data-group="A">☑ <strong>A4. <code>app/main.py</code>: update <code>item()</code> rows to a checkbox affordance inside the toggle button beside the escaped title, and style the Edit link, cross-icon delete button and inline edit form so add, edit and delete controls align without clipping.</strong><br>✓ <code>uv run pytest tests/test_main.py -q</code>: 45 passed, including the nine new tests for cases 1 to 9; case 1, which had failed on the missing affordance, now passes. Each toggle button holds a 14px checkbox span (ticked and filled when done) beside the escaped title, with the Edit link and sibling cross delete form in the row's 8px flex gap; the inline edit form shares the same field and button styling. No ruff or mypy run: the project configures neither.</li>
+</ol>
+
+</main>
+</body>
+</html>
