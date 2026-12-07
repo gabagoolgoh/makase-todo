@@ -1,0 +1,139 @@
+<!doctype html>
+<!--
+  makase spec template. Copy to .makase/specs/NNN-slug/spec.html and fill in.
+  The <meta name="makase-*"> tags are machine-readable: the orchestrator greps
+  them to build the queue. Keep them accurate, keep the visible badge in sync
+  with the meta status. Five of them are optional pins, documented inline
+  below — leave a pin's tag out entirely when you have nothing to pin.
+  Three of the five share one rule: makase may write it, only a human clears
+  it, and the item is not claimable while it is present.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spec 005: Edit a to-do's title inline</title>
+  <meta name="makase-status" content="Approved">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="005">
+  <meta name="makase-walk" content="short">
+  <meta name="makase-walk-says" content="short: rated 2 of 5 by claude-haiku-5-5. A contained change to one app file and its tests, with the routes, responses, escaping and blank-title behavior all pinned by the spec and decisions already settled.">
+  <!-- Optional. Only for pinned dependencies you set by hand: a comma-separated
+       list of item ids this one cannot start before. The analyzer derives edges
+       on its own and may add to this, but never overwrites what is pinned here.
+       Leave the tag out entirely when you have nothing to pin. -->
+  <meta name="makase-depends-on" content="">
+  <!-- Optional. "auto" pre-approves this item for merge without the human gate;
+       absent or "ask" means the merge waits for you (ADR 003). Set it in the
+       same act as approving the spec — a standing permission to skip a gate is
+       a decision, so it belongs in git rather than in a settings screen. -->
+  <meta name="makase-merge" content="auto">
+  <!-- Written by makase, cleared by a human. Names the vision amendment whose
+       change may have invalidated this spec — the anchor id of an <dd> in the
+       vision's amendment log, e.g. "am-2026-08-28-chat-rule". While it is
+       present the item is NOT claimable: re-spec it or decide it still stands,
+       then delete the tag and its visible note. -->
+  <meta name="makase-vision-check" content="">
+  <!-- Written by makase, cleared by a human. Names an item this one depended on
+       that has since been Abandoned (ADR 006), e.g. "007". While it is present
+       the item is NOT claimable: abandon this item too, or decide it stands
+       without that dependency, then delete the tag and its visible note.
+       Abandoning never cascades — this pin is what makes a human look. -->
+  <meta name="makase-blocked-by-abandoned" content="">
+  <!-- Optional, research specs only: the makase-reading pin says how far the
+       research reads. Its content is one of three values: repo (the repository
+       only), light (one reader and a few pages outside) or web (the full
+       fan-out of subagents). Absent means web, and the pin is ignored on every
+       other type. A brainstorm landing stamps it, with a visible Reading row
+       after Type; a hand-written research spec adds the tag after makase-id
+       itself. The tag is deliberately not spelled out here, because a
+       commented-out tag would be found by the tools that edit the head. -->
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<main class="doc">
+
+  <h1>Spec 005: Edit a to-do's title inline</h1>
+  <p class="subtitle">Inline title editing for each to-do row on the main page.</p>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge approved">Approved</span></dd>
+    <dt>Approved</dt><dd>2026-12-07</dd>
+    <dt>Type</dt><dd>code</dd>
+    <dt>Created</dt><dd>2026-12-07</dd>
+    <dt>Depends on</dt><dd>&mdash;</dd>
+    <dt>Merge</dt><dd>pre-approved</dd>
+  </dl>
+
+  <h2>Done when</h2>
+  <p>Done when clicking Edit on a to-do turns that row into an input prefilled with its title alongside Save and Cancel, submitting a non-blank title updates it and redirects back to the page, and blank titles leave it unchanged.</p>
+
+  <h2>What</h2>
+  <p>
+    Every to-do row on the main page (both active and done) gets an <strong>Edit</strong> control
+    following the picked look, <em>Click Edit on a row to edit its title inline</em>. Clicking Edit
+    requests <code>GET /?edit={id}</code> so only that row renders as an inline form containing a text
+    input prefilled with the to-do's current title (HTML-escaped including quotes), a <strong>Save</strong>
+    submit button, and a <strong>Cancel</strong> link back to <code>/</code>, with no JavaScript required.
+    All other rows remain in their normal display state.
+  </p>
+  <p>
+    Submitting the form posts <code>title</code> to <code>POST /todos/{todo_id}/title</code>. Leading and
+    trailing whitespace is stripped; if the result is non-blank, <code>todo.title</code> is updated in place
+    (preserving <code>todo.id</code>, <code>todo.done</code>, and list order) and the server responds with
+    <code>303 See Other</code> to <code>/</code>. If the stripped title is empty, <code>todo.title</code> is
+    left unchanged and the server still responds with <code>303 See Other</code> to <code>/</code>. An
+    unknown <code>todo_id</code> on <code>POST</code> returns <code>404</code>, and a missing or invalid
+    <code>edit</code> query parameter on <code>GET /</code> renders the list with no row in edit mode.
+  </p>
+  <p>
+    This item does <strong>not</strong> cover toggling or editing whether a to-do is done (handled
+    separately by <code>003 — Toggle to-do by clicking line</code>), deleting a to-do, or adding
+    JavaScript or a separate edit page.
+  </p>
+  <p class="note">
+    <strong>Merge gate check (by hand):</strong> open the page in a browser, click Edit on a row, and
+    confirm the inline input with Save and Cancel matches the picked look and keeps the list readable.
+  </p>
+
+  <h3>Touchpoints</h3>
+  <ul>
+    <li><code>app/main.py</code> — <code>item(todo: Todo, editing_id: int | None = None)</code> (render the Edit control or the inline edit form when <code>todo.id == editing_id</code>; default <code>editing_id=None</code> so existing callers keep working), <code>render(editing_id: int | None = None)</code>, <code>page(edit: str | None = None)</code> on <code>GET /</code>, and a new <code>POST /todos/{todo_id}/title</code> handler. Leave <code>Todo</code>, <code>STARTERS</code>, <code>add</code>, <code>remaining</code>, <code>create</code> (<code>POST /todos</code>), and <code>mark_done</code> (<code>POST /todos/{todo_id}/done</code>) unchanged.</li>
+    <li><code>tests/test_main.py</code> — existing test suite; add tests for each case below while keeping all existing tests passing.</li>
+  </ul>
+
+  <h3>Cases</h3>
+  <ol>
+    <li>Requesting <code>GET /</code> without <code>edit</code> shows an Edit control on every to-do row, active and done, with no inline edit form open.</li>
+    <li>Requesting <code>GET /?edit={id}</code> for an active to-do turns only that row into an inline form with an input prefilled with its current title, Save, and Cancel, while other rows stay normal.</li>
+    <li>Requesting <code>GET /?edit={id}</code> for a done to-do turns only that row into the inline edit form while leaving its <code>done</code> state unchanged.</li>
+    <li>Opening inline edit and rendering a title containing HTML special characters or quotes (<code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>, <code>"</code>) escapes the prefilled input value and rendered title without breaking the attribute or injecting HTML.</li>
+    <li>Posting a non-blank title (with surrounding whitespace trimmed) to <code>POST /todos/{id}/title</code> updates <code>todo.title</code>, preserves <code>todo.done</code> and list order, and returns <code>303</code> redirecting to <code>/</code>.</li>
+    <li>Posting a title identical to the current title to <code>POST /todos/{id}/title</code> keeps the title and <code>done</code> state intact and returns <code>303</code> redirecting to <code>/</code>.</li>
+    <li>Posting an empty or whitespace-only title to <code>POST /todos/{id}/title</code> leaves <code>todo.title</code> unchanged and returns <code>303</code> redirecting to <code>/</code>.</li>
+    <li>Posting to <code>POST /todos/{unknown}/title</code> for a non-existent id returns <code>404</code> and leaves all to-dos unchanged.</li>
+    <li>Requesting <code>GET /?edit={bad}</code> with a non-existent or non-integer <code>edit</code> parameter renders the normal list with no row in edit mode and returns <code>200</code>.</li>
+    <li>Following Cancel returns to <code>GET /</code> with no row in edit mode and the to-do's title and <code>done</code> state unchanged.</li>
+  </ol>
+
+  <h2 id="look">The picked look: Click Edit on a row to edit its title inline</h2>
+  <p>Picked in the brainstorm: option a, <strong>Click Edit on a row to edit its title inline</strong>, of question 1, “How should editing a to-do's title look on the page?”. makase placed it exactly as it was drawn; its source is <a href="look.html"><code>look.html</code></a>, beside this file. The build matches its layout, hierarchy, placement and token values, not its pixels, and its text is placeholder.</p>
+  <iframe class="look-frame" src="look.html" sandbox="" width="640" height="200" title="The picked look: Click Edit on a row to edit its title inline"></iframe>
+
+  <h2>Decisions</h2>
+  <ol class="decisions">
+    <li><strong>Edit title only</strong>: update only <code>todo.title</code> and leave <code>done</code> and deletion out — keeps this change focused and separate from <code>003 — Toggle to-do by clicking line</code>; rejected editing <code>done</code> in the same form and rejected replacing editing with deletion.</li>
+    <li><strong>Inline edit on click</strong>: clicking Edit turns only that row into an inline form with Save and Cancel (<em>Click Edit on a row to edit its title inline</em>) — keeps the list readable on one page without JavaScript; rejected always-open inputs on every row (visual clutter) and a separate edit page (breaks the single-page flow).</li>
+    <li><strong>Query-parameter edit state (<code>GET /?edit={id}</code>)</strong>: makase chose using a query parameter on <code>GET /</code> to open one row at a time with Cancel linking to <code>/</code> — avoids JavaScript and server session state and is easy to change later.</li>
+    <li><strong>Update route (<code>POST /todos/{todo_id}/title</code>)</strong>: makase chose <code>POST /todos/{todo_id}/title</code> returning <code>303</code> to <code>/</code> (and <code>404</code> on unknown id) — matches the existing <code>POST /todos/{todo_id}/done</code> convention in <code>app/main.py</code>.</li>
+    <li><strong>Blank title handling</strong>: makase chose ignoring blank or whitespace-only submitted titles and redirecting <code>303</code> to <code>/</code> unchanged — matches <code>create</code> (<code>POST /todos</code>) in <code>app/main.py</code> rather than returning an error page.</li>
+    <li><strong>Editing done to-dos</strong>: makase chose showing Edit on done to-dos as well as active ones — matches "Each to-do row" and lets users fix typos without toggling <code>done</code>.</li>
+    <li><strong>Backward-compatible <code>item()</code> signature</strong>: makase chose defaulting the new <code>editing_id</code> parameter on <code>app.main.item</code> to <code>None</code> — keeps existing callers such as <code>test_marking_a_todo_done_strikes_it_through</code> working without modification.</li>
+  </ol>
+
+</main>
+<footer class="doc-footer">
+  makase · spec-driven development · <a href="../000-vision.html">vision</a>
+</footer>
+</body>
+</html>
