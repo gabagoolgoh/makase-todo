@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tasks 008: Filter to-dos by All / Active / Done</title>
-  <meta name="makase-status" content="Proposed">
+  <meta name="makase-status" content="Complete">
   <meta name="makase-type" content="code">
   <meta name="makase-id" content="008">
   <link rel="stylesheet" href="../assets/spec.css">
@@ -15,13 +15,16 @@
   <h1>Tasks 008: Filter to-dos by All / Active / Done</h1>
 
   <dl class="meta">
-    <dt>Status</dt><dd><span class="badge proposed">Proposed</span></dd>
+    <dt>Status</dt><dd><span class="badge complete">Complete</span></dd>
     <dt>Spec</dt><dd><a href="spec.html">Filter to-dos by All / Active / Done</a></dd>
   </dl>
 
 <table class="groups">
   <tr><td>A</td><td>Filter to-dos by All / Active / Done</td></tr>
 </table>
+
+<h2>What shipped</h2>
+<p>The to-do page now has an All / Active / Done filter row whose chosen view is kept in a <code>show</code> cookie, so it survives adding, ticking, editing and deleting, while the count still totals everything not done and dragging stays available only in All.</p>
 
 <ol class="tasks">
   <li data-group="A">☑ <strong>A1. <code>tests/test_main.py</code>: one test per case 1–14 — first visit and each view with its marked link and cookie, the view surviving add, toggle, edit and delete, unknown query and cookie values, the empty-view lines, <code>?edit=N</code> inside a view, dragging only in All, and an escaped title in every view.</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k "008_case"</code>: 14 failed, 56 deselected before the filter existed — no <code>/?show=</code> links, cookie or empty line, so every case failed as expected. The autouse fixture now also clears the shared <code>TestClient</code> cookie jar so one view cannot leak into the next test. Deviation: two older tests asserted the bare word <code>Done</code> was absent from the page (they meant no Done button); with the required <em>Done</em> filter link that word is now present, so both assert instead that no <code>Done</code> button is rendered.</li>
