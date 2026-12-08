@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks 008: Filter to-dos by All / Active / Done</title>
+  <meta name="makase-status" content="Proposed">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="008">
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<main class="doc">
+
+  <h1>Tasks 008: Filter to-dos by All / Active / Done</h1>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge proposed">Proposed</span></dd>
+    <dt>Spec</dt><dd><a href="spec.html">Filter to-dos by All / Active / Done</a></dd>
+  </dl>
+
+<table class="groups">
+  <tr><td>A</td><td>Filter to-dos by All / Active / Done</td></tr>
+</table>
+
+<ol class="tasks">
+  <li data-group="A">☐ <strong>A1. <code>tests/test_main.py</code>: one test per case 1–14 — first visit and each view with its marked link and cookie, the view surviving add, toggle, edit and delete, unknown query and cookie values, the empty-view lines, <code>?edit=N</code> inside a view, dragging only in All, and an escaped title in every view.</strong></li>
+  <li data-group="A">☐ <strong>A2. <code>app/main.py</code>: <code>page(edit, show)</code> reads the <code>show</code> query and <code>show</code> cookie, ignores unknown values, sets the cookie when the query is valid, and passes the chosen view into <code>render()</code>.</strong></li>
+  <li data-group="A">☐ <strong>A3. <code>app/main.py</code>: <code>render()</code> draws the three filter links between the count and the list with <code>aria-current="page"</code> on the current view and the <code>p.empty</code> line when the view hides everything, <code>item()</code> omits <code>draggable</code> and the grip outside All, and the inline style gains the filter-row styling for light and dark themes.</strong></li>
+</ol>
+
+</main>
+</body>
+</html>
