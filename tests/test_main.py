@@ -12,6 +12,7 @@ client = TestClient(main.app)
 @pytest.fixture(autouse=True)
 def fresh_list() -> Iterator[None]:
     main.reset()
+    client.cookies.clear()
     yield
 
 
@@ -73,7 +74,7 @@ def todo_line(page: str, todo_id: int) -> str:
 def test_case_1_no_done_button_and_clickable_lines() -> None:
     page = client.get("/").text
 
-    assert "Done" not in page
+    assert not re.search(r"<button[^>]*>\s*Done\s*</button>", page)
     for todo in main.todos:
         line = todo_line(page, todo.id)
         assert todo.title in line
@@ -161,7 +162,7 @@ def test_case_7_empty_list_shows_nothing_left_without_todo_lines() -> None:
     page = client.get("/").text
 
     assert "Nothing left" in page
-    assert "Done" not in page
+    assert not re.search(r"<button[^>]*>\s*Done\s*</button>", page)
     assert 'action="/todos/' not in page
 
 
@@ -760,3 +761,250 @@ def test_007_case_8_reordered_sequence_survives_toggle_edit_delete_and_add() -> 
     assert added.title == "Added after reorder"
     assert [todo.id for todo in main.todos] == after_delete + [added.id]
     assert _rendered_ids(client.get("/").text) == after_delete + [added.id]
+
+
+def _filter_links(page: str) -> dict[str, str]:
+    """The All / Active / Done filter links, keyed by the view each one requests."""
+    return {
+        view: tag
+        for tag, view in re.findall(
+            r'(<a\b[^>]*href="/\?show=(all|active|done)"[^>]*>.*?</a>)', page, re.S
+        )
+    }
+
+
+def _marked_view(page: str) -> str:
+    """The one view whose filter link carries ``aria-current="page"``."""
+    marked = [view for view, tag in _filter_links(page).items() if 'aria-current="page"' in tag]
+    assert len(marked) == 1, f"expected one current filter link, found {marked}"
+    return marked[0]
+
+
+def test_008_case_1_first_visit_lists_everything_and_marks_all() -> None:
+    page = client.get("/").text
+
+    assert _rendered_ids(page) == [todo.id for todo in main.todos]
+    links = _filter_links(page)
+    assert set(links) == {"all", "active", "done"}
+    assert ">All</a>" in links["all"]
+    assert ">Active</a>" in links["active"]
+    assert ">Done</a>" in links["done"]
+    assert _marked_view(page) == "all"
+    assert "4 left" in page
+    assert page.index('class="remaining"') < page.index('href="/?show=all"') < page.index('<ul class="list"')
+
+
+def test_008_case_2_active_view_lists_undone_and_sets_the_cookie() -> None:
+    response = client.get("/?show=active")
+
+    page = response.text
+    assert _rendered_ids(page) == [todo.id for todo in main.todos if not todo.done]
+    assert _marked_view(page) == "active"
+    assert "4 left" in page
+    assert response.cookies.get("show") == "active"
+
+
+def test_008_case_3_done_view_lists_done_and_sets_the_cookie() -> None:
+    response = client.get("/?show=done")
+
+    page = response.text
+    assert _rendered_ids(page) == [todo.id for todo in main.todos if todo.done]
+    assert _marked_view(page) == "done"
+    assert "4 left" in page
+    assert response.cookies.get("show") == "done"
+
+
+def test_008_case_4_the_cookie_keeps_the_active_view_on_a_plain_visit() -> None:
+    client.get("/?show=active")
+
+    page = client.get("/").text
+
+    assert _marked_view(page) == "active"
+    assert _rendered_ids(page) == [todo.id for todo in main.todos if not todo.done]
+
+
+def test_008_case_5_adding_in_the_active_view_shows_the_new_todo_there() -> None:
+    client.get("/?show=active")
+
+    response = client.post("/todos", data={"title": "Fix the bike"})
+
+    assert response.status_code == 200
+    added = main.todos[-1]
+    assert added.title == "Fix the bike"
+    assert added.id in _rendered_ids(response.text)
+    assert _marked_view(response.text) == "active"
+
+
+def test_008_case_6_toggling_in_active_hides_it_there_and_shows_it_in_done() -> None:
+    client.get("/?show=active")
+    todo = next(one for one in main.todos if not one.done)
+
+    response = client.post(f"/todos/{todo.id}/toggle")
+
+    assert response.status_code == 200
+    assert todo.done
+    assert todo.id not in _rendered_ids(response.text)
+    assert _marked_view(response.text) == "active"
+    assert "3 left" in response.text
+
+    client.get("/?show=done")
+    page = client.get("/").text
+    assert todo.id in _rendered_ids(page)
+    assert _marked_view(page) == "done"
+
+
+def test_008_case_7_toggling_back_in_done_hides_it_there_and_shows_it_in_active() -> None:
+    client.get("/?show=done")
+    todo = next(one for one in main.todos if one.done)
+
+    response = client.post(f"/todos/{todo.id}/toggle")
+
+    assert response.status_code == 200
+    assert not todo.done
+    assert todo.id not in _rendered_ids(response.text)
+    assert _marked_view(response.text) == "done"
+
+    client.get("/?show=active")
+    page = client.get("/").text
+    assert todo.id in _rendered_ids(page)
+    assert _marked_view(page) == "active"
+
+
+def test_008_case_8_delete_and_edit_keep_the_active_view() -> None:
+    client.get("/?show=active")
+    deleted = next(one for one in main.todos if not one.done)
+
+    response = client.post(f"/todos/{deleted.id}/delete")
+
+    assert response.status_code == 200
+    assert deleted.id not in _rendered_ids(response.text)
+    assert _marked_view(response.text) == "active"
+
+    edited = next(one for one in main.todos if not one.done)
+    response = client.post(f"/todos/{edited.id}/title", data={"title": "Renamed in place"})
+
+    assert response.status_code == 200
+    assert edited.title == "Renamed in place"
+    assert "Renamed in place" in response.text
+    assert edited.id in _rendered_ids(response.text)
+    assert _marked_view(response.text) == "active"
+
+
+def test_008_case_9_all_brings_everything_back_and_sets_the_cookie() -> None:
+    client.get("/?show=done")
+
+    response = client.get("/?show=all")
+
+    page = response.text
+    assert _rendered_ids(page) == [todo.id for todo in main.todos]
+    assert _marked_view(page) == "all"
+    assert response.cookies.get("show") == "all"
+
+
+def test_008_case_10_unknown_values_are_ignored() -> None:
+    client.get("/?show=active")
+
+    response = client.get("/?show=bogus")
+
+    assert _marked_view(response.text) == "active"
+    assert response.cookies.get("show") is None
+    assert client.cookies.get("show") == "active"
+
+    client.cookies.clear()
+    response = client.get("/?show=bogus")
+    assert _marked_view(response.text) == "all"
+    assert response.cookies.get("show") is None
+
+    client.cookies.set("show", "bogus")
+    page = client.get("/").text
+    assert _marked_view(page) == "all"
+    assert _rendered_ids(page) == [todo.id for todo in main.todos]
+
+
+def test_008_case_11_empty_views_say_which_kind_is_empty() -> None:
+    for todo in main.todos:
+        todo.done = False
+    page = client.get("/?show=done").text
+    assert 'class="empty"' in page
+    assert "No done to-dos" in page
+    assert _rows(page) == []
+    assert re.search(r'<form class="add"[^>]*action="/todos"', page)
+
+    for todo in main.todos:
+        todo.done = True
+    page = client.get("/?show=active").text
+    assert "No active to-dos" in page
+    assert "Nothing left" in page
+    assert _rows(page) == []
+
+    main.todos.clear()
+    page = client.get("/?show=all").text
+    assert "No to-dos" in page
+    assert "Nothing left" in page
+    assert _rows(page) == []
+    assert re.search(r'<form class="add"[^>]*action="/todos"', page)
+
+
+def test_008_case_12_edit_opens_only_for_a_row_the_view_shows() -> None:
+    client.get("/?show=active")
+    shown = next(one for one in main.todos if not one.done)
+    hidden = next(one for one in main.todos if one.done)
+
+    page = client.get("/", params={"edit": shown.id}).text
+    assert _title_forms(page) == [f'action="/todos/{shown.id}/title"']
+    assert _marked_view(page) == "active"
+
+    page = client.get("/", params={"edit": hidden.id}).text
+    assert _title_forms(page) == []
+    assert _marked_view(page) == "active"
+    assert hidden.id not in _rendered_ids(page)
+
+
+def test_008_case_13_only_the_all_view_makes_rows_draggable() -> None:
+    page = client.get("/?show=all").text
+    for todo in main.todos:
+        row = _row_with(page, f'action="/todos/{todo.id}/toggle"')
+        assert 'draggable="true"' in row
+        assert 'class="grip"' in row
+
+    editing = next(one for one in main.todos if not one.done)
+    page = client.get("/", params={"edit": editing.id}).text
+    editing_row = _row_with(page, f'action="/todos/{editing.id}/title"')
+    assert 'draggable="true"' not in editing_row
+    for todo in main.todos:
+        if todo.id != editing.id:
+            assert 'draggable="true"' in _row_with(page, f'action="/todos/{todo.id}/toggle"')
+
+    for view in ("active", "done"):
+        page = client.get(f"/?show={view}").text
+        rows = _rows(page)
+        assert rows
+        for row in rows:
+            assert 'draggable="true"' not in row
+            assert 'class="grip"' not in row
+
+    client.get("/?show=active")
+    shown = next(one for one in main.todos if not one.done)
+    page = client.get("/", params={"edit": shown.id}).text
+    row = _row_with(page, f'action="/todos/{shown.id}/title"')
+    assert 'draggable="true"' not in row
+    assert 'class="grip"' not in row
+
+
+def test_008_case_14_an_escaped_title_stays_escaped_in_every_view_that_shows_it() -> None:
+    todo = main.add("<b>bold</b>")
+
+    for view in ("all", "active"):
+        page = client.get(f"/?show={view}").text
+        assert todo.id in _rendered_ids(page)
+        assert "&lt;b&gt;bold&lt;/b&gt;" in todo_line(page, todo.id)
+        assert "<b>bold</b>" not in page
+
+    page = client.get("/?show=done").text
+    assert todo.id not in _rendered_ids(page)
+
+    client.post(f"/todos/{todo.id}/toggle")
+    page = client.get("/?show=done").text
+    assert todo.id in _rendered_ids(page)
+    assert "&lt;b&gt;bold&lt;/b&gt;" in todo_line(page, todo.id)
+    assert "<b>bold</b>" not in page

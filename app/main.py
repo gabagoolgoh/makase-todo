@@ -6,8 +6,8 @@ import html
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Body, FastAPI, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import Body, Cookie, FastAPI, Form, HTTPException
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 app = FastAPI(title="makase-todo")
 
@@ -34,6 +34,9 @@ list with one already done."""
 todos: list[Todo] = []
 """Every to-do, in the order added. Nothing survives a restart."""
 
+VIEWS = ("all", "active", "done")
+"""The views the filter row offers, in the order the links appear."""
+
 
 def reset() -> None:
     """Put the list back to the starters. Runs at import, and before each test."""
@@ -57,13 +60,27 @@ def remaining() -> str:
     return f"{left} left"
 
 
-def item(todo: Todo, editing_id: int | None = None) -> str:
+def _chosen_view(show: str | None, cookie: str | None) -> str:
+    """The view to draw: a valid ``show`` query wins, then a valid ``show`` cookie, else All."""
+    if show in VIEWS:
+        return show
+    if cookie in VIEWS:
+        return cookie
+    return "all"
+
+
+def item(todo: Todo, editing_id: int | None = None, view: str = "all") -> str:
     """One to-do's list item: its escaped title as a clickable line that toggles done,
     struck through once it is done, with *Edit* and a cross icon delete button beside it,
     or, when ``editing_id`` is its id, an inline form with *Save* and *Cancel* for changing
     the title. The delete form is a sibling of the toggle form, never inside it, so clicking
-    the cross icon cannot also toggle the item."""
+    the cross icon cannot also toggle the item. The grip handle and ``draggable`` appear only
+    in the All view, because reordering posts the full list."""
     title = html.escape(todo.title)
+    grip = (
+        '<span class="grip" aria-hidden="true">&#8942;&#8942;</span>' if view == "all" else ""
+    )
+    draggable = ' draggable="true"' if view == "all" else ""
     delete = (
         f'<form class="delete" method="post" action="/todos/{todo.id}/delete">'
         f'<button class="del-btn" type="submit" aria-label="Delete {title}">'
@@ -75,7 +92,7 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
     if todo.id == editing_id:
         return (
             f'      <li class="todo editing" data-id="{todo.id}">'
-            f'<span class="grip" aria-hidden="true">&#8942;&#8942;</span>'
+            f"{grip}"
             f'<form class="edit" method="post" action="/todos/{todo.id}/title">'
             f'<input class="inp" name="title" value="{html.escape(todo.title)}" aria-label="Title">'
             '<button class="btn" type="submit">Save</button>'
@@ -87,8 +104,8 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
     check = "&#10003;" if todo.done else ""
     edit = f'<a class="edit" href="/?edit={todo.id}">Edit</a>'
     return (
-        f'      <li class="todo{state}" data-id="{todo.id}" draggable="true">'
-        f'<span class="grip" aria-hidden="true">&#8942;&#8942;</span>'
+        f'      <li class="todo{state}" data-id="{todo.id}"{draggable}>'
+        f"{grip}"
         f'<form class="toggle" method="post" action="/todos/{todo.id}/toggle">'
         f'<button class="line" type="submit">'
         f'<span class="chk" aria-hidden="true">{check}</span>'
@@ -98,10 +115,34 @@ def item(todo: Todo, editing_id: int | None = None) -> str:
     )
 
 
-def render(editing_id: int | None = None) -> str:
-    """The whole page, as one HTML string, with the to-do whose id is ``editing_id`` open
-    for inline editing."""
-    items = "\n".join(item(todo, editing_id) for todo in todos)
+def _filter_row(view: str) -> str:
+    """The All / Active / Done links, with the current view marked as the page."""
+    parts = []
+    for name in VIEWS:
+        current = ' aria-current="page"' if name == view else ""
+        parts.append(f'<a href="/?show={name}"{current}>{name.capitalize()}</a>')
+    return f'<nav class="filters" aria-label="Show">{"".join(parts)}</nav>'
+
+
+def render(editing_id: int | None = None, view: str = "all") -> str:
+    """The whole page, as one HTML string, in the view named by ``view``, with the to-do whose
+    id is ``editing_id`` open for inline editing."""
+    if view == "active":
+        shown = [todo for todo in todos if not todo.done]
+    elif view == "done":
+        shown = [todo for todo in todos if todo.done]
+    else:
+        shown = list(todos)
+    if shown:
+        items = "\n".join(item(todo, editing_id, view) for todo in shown)
+        list_html = f'    <ul class="list">\n{items}\n    </ul>'
+    else:
+        empty = {
+            "all": "No to-dos",
+            "active": "No active to-dos",
+            "done": "No done to-dos",
+        }[view]
+        list_html = f'    <p class="empty">{empty}</p>'
     drag_script = """
   <script>
     (() => {
@@ -144,6 +185,8 @@ def render(editing_id: int | None = None) -> str:
     })();
   </script>
 """
+    if view != "all":
+        drag_script = ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -178,6 +221,21 @@ def render(editing_id: int | None = None) -> str:
     }}
     h1 {{ font-size: 16px; margin: 0; font-weight: 600; }}
     p.remaining {{ margin: 0; font-size: 12px; color: #71717a; }}
+    nav.filters {{
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }}
+    nav.filters a {{
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #71717a;
+      text-decoration: none;
+    }}
+    nav.filters a:hover {{ background: #f4f4f5; color: #111111; }}
+    nav.filters a[aria-current="page"] {{ background: #18181b; color: #ffffff; }}
+    p.empty {{ margin: 0 0 8px; padding: 4px 6px; font-size: 12px; color: #71717a; }}
     ul.list {{ list-style: none; margin: 0 0 8px; padding: 0; }}
     li.todo {{
       display: flex;
@@ -276,8 +334,11 @@ def render(editing_id: int | None = None) -> str:
     @media (prefers-color-scheme: dark) {{
       body {{ background: #09090b; color: #f4f4f5; }}
       main.card {{ background: #18181b; border-color: #27272a; box-shadow: none; }}
-      p.remaining, li.done span.title, a.edit, a.cancel, button.del-btn {{ color: #a1a1aa; }}
+      p.remaining, p.empty, li.done span.title, a.edit, a.cancel, button.del-btn {{ color: #a1a1aa; }}
       li.todo:hover {{ background: #27272a; }}
+      nav.filters a {{ color: #a1a1aa; }}
+      nav.filters a:hover {{ background: #27272a; color: #f4f4f5; }}
+      nav.filters a[aria-current="page"] {{ background: #f4f4f5; color: #18181b; }}
       .grip {{ color: #71717a; }}
       span.chk {{ border-color: #52525b; }}
       li.done span.chk {{ background: #f4f4f5; border-color: #f4f4f5; color: #18181b; }}
@@ -294,9 +355,8 @@ def render(editing_id: int | None = None) -> str:
       <h1>To-dos</h1>
       <p class="remaining">{remaining()}</p>
     </header>
-    <ul class="list">
-{items}
-    </ul>
+    {_filter_row(view)}
+{list_html}
     <form class="add" method="post" action="/todos">
       <input class="inp" name="title" placeholder="What needs doing?" aria-label="New to-do">
       <button class="btn" type="submit">Add</button>
@@ -308,8 +368,15 @@ def render(editing_id: int | None = None) -> str:
 
 
 @app.get("/", response_class=HTMLResponse)
-def page(edit: str | None = None) -> str:
-    """The to-do page, with the to-do named by ``edit`` open for inline editing when it exists."""
+def page(
+    edit: str | None = None,
+    show: str | None = None,
+    show_cookie: Annotated[str | None, Cookie(alias="show")] = None,
+) -> Response:
+    """The to-do page, in the view named by ``show`` (a valid query value, then a valid cookie,
+    else All), with the to-do named by ``edit`` open for inline editing when it exists. A valid
+    ``show`` query is remembered in the ``show`` cookie so every later visit keeps the view."""
+    view = _chosen_view(show, show_cookie)
     editing_id: int | None = None
     if edit is not None:
         try:
@@ -318,7 +385,10 @@ def page(edit: str | None = None) -> str:
             candidate = None
         if candidate is not None and any(todo.id == candidate for todo in todos):
             editing_id = candidate
-    return render(editing_id)
+    response = HTMLResponse(render(editing_id, view))
+    if show in VIEWS:
+        response.set_cookie("show", show, path="/")
+    return response
 
 
 @app.post("/todos")
