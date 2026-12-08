@@ -625,3 +625,138 @@ def test_006_case_9_unknown_ids_answer_404_and_change_nothing() -> None:
         assert response.status_code == 404
 
     assert [(one.id, one.title, one.done) for one in main.todos] == before
+
+
+def test_007_case_1_every_row_has_a_grip_handle_data_id_and_is_draggable() -> None:
+    page = client.get("/").text
+
+    for todo in main.todos:
+        row = _row_with(page, f'action="/todos/{todo.id}/toggle"')
+        assert f'data-id="{todo.id}"' in row
+        assert 'draggable="true"' in row
+        assert 'class="grip"' in row
+        assert "&#8942;&#8942;" in row
+
+
+def test_007_case_2_the_editing_row_is_not_draggable_while_the_others_are() -> None:
+    editing = next(one for one in main.todos if not one.done)
+
+    page = client.get("/", params={"edit": editing.id}).text
+
+    editing_row = _row_with(page, f'action="/todos/{editing.id}/title"')
+    assert f'data-id="{editing.id}"' in editing_row
+    assert 'class="grip"' in editing_row
+    assert 'draggable="true"' not in editing_row
+    for todo in main.todos:
+        if todo.id == editing.id:
+            continue
+        row = _row_with(page, f'action="/todos/{todo.id}/toggle"')
+        assert 'draggable="true"' in row
+
+
+def _rendered_ids(page: str) -> list[int]:
+    """The to-do ids in the order their rows appear on the page."""
+    return [int(value) for value in re.findall(r'<li[^>]*data-id="(\d+)"', page)]
+
+
+def test_007_case_3_a_valid_permutation_reorders_and_renders_in_the_new_order() -> None:
+    ids = [todo.id for todo in main.todos]
+    new_ids = list(reversed(ids))
+
+    response = client.post("/todos/reorder", json={"ids": new_ids})
+
+    assert response.status_code == 200
+    assert [todo.id for todo in main.todos] == new_ids
+    assert _rendered_ids(client.get("/").text) == new_ids
+
+
+def test_007_case_4_the_existing_order_is_a_no_op() -> None:
+    ids = [todo.id for todo in main.todos]
+
+    response = client.post("/todos/reorder", json={"ids": ids})
+
+    assert response.status_code == 200
+    assert [todo.id for todo in main.todos] == ids
+
+
+def test_007_case_5_empty_ids_are_accepted_only_for_an_empty_list() -> None:
+    main.todos.clear()
+
+    response = client.post("/todos/reorder", json={"ids": []})
+
+    assert response.status_code == 200
+    assert main.todos == []
+
+    main.reset()
+    before = [todo.id for todo in main.todos]
+
+    response = client.post("/todos/reorder", json={"ids": []})
+
+    assert response.status_code == 400
+    assert [todo.id for todo in main.todos] == before
+
+
+@pytest.mark.parametrize("kind", ["missing", "unknown", "duplicate"])
+def test_007_case_6_missing_unknown_or_duplicate_ids_are_rejected(kind: str) -> None:
+    ids = [todo.id for todo in main.todos]
+    if kind == "missing":
+        payload = ids[:-1]
+    elif kind == "unknown":
+        payload = ids[:-1] + [max(ids) + 100]
+    else:
+        payload = ids[:-1] + [ids[0]]
+
+    response = client.post("/todos/reorder", json={"ids": payload})
+
+    assert response.status_code == 400
+    assert [todo.id for todo in main.todos] == ids
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [b"{", b'{"ids": ["not-an-integer"]}'],
+    ids=["malformed-json", "non-integer-ids"],
+)
+def test_007_case_7_malformed_json_or_non_integer_ids_are_422(payload: bytes) -> None:
+    before = [todo.id for todo in main.todos]
+
+    response = client.post(
+        "/todos/reorder", content=payload, headers={"content-type": "application/json"}
+    )
+
+    assert response.status_code == 422
+    assert [todo.id for todo in main.todos] == before
+
+
+def test_007_case_8_reordered_sequence_survives_toggle_edit_delete_and_add() -> None:
+    new_ids = list(reversed([todo.id for todo in main.todos]))
+    assert client.post("/todos/reorder", json={"ids": new_ids}).status_code == 200
+    assert _rendered_ids(client.get("/").text) == new_ids
+
+    toggled = new_ids[1]
+    response = client.post(f"/todos/{toggled}/toggle", follow_redirects=False)
+    assert response.status_code == 303
+    assert [todo.id for todo in main.todos] == new_ids
+    assert _rendered_ids(client.get("/").text) == new_ids
+
+    edited = new_ids[2]
+    response = client.post(
+        f"/todos/{edited}/title", data={"title": "Renamed after reorder"}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    assert next(todo for todo in main.todos if todo.id == edited).title == "Renamed after reorder"
+    assert [todo.id for todo in main.todos] == new_ids
+
+    deleted = new_ids[0]
+    response = client.post(f"/todos/{deleted}/delete", follow_redirects=False)
+    assert response.status_code == 303
+    after_delete = [todo_id for todo_id in new_ids if todo_id != deleted]
+    assert [todo.id for todo in main.todos] == after_delete
+    assert _rendered_ids(client.get("/").text) == after_delete
+
+    response = client.post("/todos", data={"title": "Added after reorder"}, follow_redirects=False)
+    assert response.status_code == 303
+    added = main.todos[-1]
+    assert added.title == "Added after reorder"
+    assert [todo.id for todo in main.todos] == after_delete + [added.id]
+    assert _rendered_ids(client.get("/").text) == after_delete + [added.id]

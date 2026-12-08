@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks 007: Drag-to-reorder to-dos</title>
+  <meta name="makase-status" content="Complete">
+  <meta name="makase-type" content="code">
+  <meta name="makase-id" content="007">
+  <link rel="stylesheet" href="../assets/spec.css">
+</head>
+<body>
+<main class="doc">
+
+  <h1>Tasks 007: Drag-to-reorder to-dos</h1>
+
+  <dl class="meta">
+    <dt>Status</dt><dd><span class="badge complete">Complete</span></dd>
+    <dt>Spec</dt><dd><a href="spec.html">Drag-to-reorder to-dos</a></dd>
+  </dl>
+
+<h2>What shipped</h2>
+<p>Each to-do row now shows a six-dot grip and can be dragged to a new position, posting the full new id sequence to a new <code>POST /todos/reorder</code> route that validates it as a permutation and keeps that order in memory across reloads, toggles, edits, deletes and new to-dos.</p>
+
+<table class="groups">
+  <tr><td>A</td><td>Drag-to-reorder to-dos with a persisted order</td></tr>
+</table>
+
+<ol class="tasks">
+  <li data-group="A">☑ <strong>A1. <code>tests/test_main.py</code>: tests for case 1 (every row renders a grip handle, <code>data-id</code>, and <code>draggable="true"</code>) and case 2 (the row open for inline editing omits <code>draggable="true"</code> while the other rows stay draggable).</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k "007_case_1 or 007_case_2"</code>: 2 failed, 45 deselected before the row markup existed — neither the normal nor the editing row carried <code>data-id</code>, so both new tests failed as expected.</li>
+  <li data-group="A">☑ <strong>A2. <code>tests/test_main.py</code>: tests for cases 3 to 7 (a valid permutation reorders and renders in the new order, a no-op returns <code>200</code>, an empty <code>ids</code> returns <code>200</code> only when the list is empty and <code>400</code> otherwise, missing, unknown or duplicate ids return <code>400</code>, and malformed JSON or non-integer ids return <code>422</code>, each failure leaving the list unchanged).</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k "007_case_3 or 007_case_4 or 007_case_5 or 007_case_6 or 007_case_7"</code>: 8 failed, 47 deselected before the reorder route existed — every request answered <code>404</code>, so the valid, no-op, empty-list and invalid-payload tests all failed as expected.</li>
+  <li data-group="A">☑ <strong>A3. <code>tests/test_main.py</code>: test for case 8 (the reordered sequence survives reload, toggle, edit and delete, and a newly added to-do is appended last).</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k "007_case_8"</code>: 1 failed, 55 deselected before the reorder route existed — the first reorder request answered <code>404</code>, so the test failed as expected.</li>
+  <li data-group="A">☑ <strong>A4. <code>app/main.py</code>: <code>item()</code> adds <code>data-id</code>, <code>draggable="true"</code> on non-editing rows and a six-dot grip handle, and <code>render()</code> adds the grip and drag styling.</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k "007_case_1 or 007_case_2"</code>: 2 passed, 54 deselected — every row now carries <code>data-id</code> and the six-dot <code>span.grip</code>, non-editing rows are <code>draggable="true"</code>, and the editing row omits it; grip and dragging styles follow the picked look in light and dark themes.</li>
+  <li data-group="A">☑ <strong>A5. <code>app/main.py</code>: <code>render()</code> adds the inline drag-and-drop script that moves the dragged row in the DOM and posts the full id sequence to <code>/todos/reorder</code> as JSON.</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k "007_case_1 or 007_case_2"</code>: 2 passed, 54 deselected — the rendered page still builds and the row tests stay green; the script wires <code>dragstart</code>, <code>dragover</code>, <code>drop</code> and <code>dragend</code> on <code>ul.list</code>, moves the dragged <code>li.todo</code>, and posts the full <code>{ids}</code> sequence to <code>/todos/reorder</code>.</li>
+  <li data-group="A">☑ <strong>A6. <code>app/main.py</code>: add <code>POST /todos/reorder</code> that validates <code>ids</code> as a permutation of the current to-do ids and reorders <code>todos</code> in place, returning <code>200</code>, <code>400</code> or <code>422</code> as the spec requires without changing the list on failure.</strong><br>✓ <code>uv run pytest tests/test_main.py -q -k "007_case_3 or 007_case_4 or 007_case_5 or 007_case_6 or 007_case_7 or 007_case_8"</code>: 9 passed, 47 deselected; then <code>uv run pytest tests/test_main.py -q</code>: 56 passed. The route accepts a full permutation and reorders in place, treats the current order and the empty list as valid <code>200</code> cases, answers <code>400</code> for missing, unknown or duplicate ids, and lets FastAPI answer <code>422</code> for malformed JSON or non-integer ids, leaving the list unchanged on failure. No ruff or mypy run: the project configures neither.</li>
+</ol>
+
+</main>
+</body>
+</html>
